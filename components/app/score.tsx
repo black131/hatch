@@ -1,4 +1,7 @@
+"use client";
+
 import { cn } from "@/lib/utils";
+import { useLang } from "@/components/i18n/language-provider";
 
 /** Map a 0-100 match score to a color band (low / mid / high). */
 export function scoreColor(score: number) {
@@ -32,6 +35,7 @@ export function ScoreBadge({ score, className }: { score: number; className?: st
 
 /** A round AI match-score gauge (inline SVG, no chart lib). */
 export function ScoreRing({ score, size = 72 }: { score: number; size?: number }) {
+  const { lang } = useLang();
   const stroke = 6;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -55,7 +59,7 @@ export function ScoreRing({ score, size = 72 }: { score: number; size?: number }
       </svg>
       <span className="absolute flex flex-col items-center leading-none">
         <span className="tnum text-lg font-bold" style={{ color }}>{score}</span>
-        <span className="text-[8px] font-medium uppercase tracking-wider text-muted-foreground">match</span>
+        <span className="text-[8px] font-medium uppercase tracking-wider text-muted-foreground">{lang === "tr" ? "puan" : "match"}</span>
       </span>
     </span>
   );

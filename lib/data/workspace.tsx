@@ -744,7 +744,7 @@ export function workspaceKpis(candidates: Candidate[], jobs: Job[], live: boolea
     { label: { tr: "Açık ilanlar", en: "Open roles" }, value: String(jobs.filter((j) => j.status === "open" || j.status === "interviewing").length), icon: "briefcase" },
     { label: { tr: "Adaylar", en: "Candidates" }, value: String(candidates.length), icon: "users" },
     { label: { tr: "Yaklaşan mülakatlar", en: "Upcoming interviews" }, value: String(upcoming), icon: "calendar-check" },
-    { label: { tr: "Ort. skor", en: "Avg score" }, value: String(avg), icon: "sparkles" },
+    { label: { tr: "Ort. puan", en: "Avg score" }, value: String(avg), icon: "sparkles" },
   ];
 }
 

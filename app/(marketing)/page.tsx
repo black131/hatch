@@ -7,21 +7,18 @@ import {
   Check,
   Minus,
   Plus,
-  Quote,
-  Star,
   Sparkles,
   RotateCcw,
   CalendarCheck,
-  Users,
+  Mail,
   ShieldCheck,
-  Clock,
 } from "lucide-react";
 import appConfig from "@/app.config";
 import { Icon } from "@/components/ui/icon";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreBadge, ScoreRing, scoreColor } from "@/components/app/score";
 import { FlowDemo } from "@/components/marketing/flow-demo";
-import { ProductPreview, CompanyMark } from "@/components/marketing/marks";
+import { ProductPreview } from "@/components/marketing/marks";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import { STAGES, STAGE_META, type Stage } from "@/lib/demo/data";
@@ -60,28 +57,25 @@ import type { L } from "@/lib/i18n/config";
 /* ── Hero benefits — the three green-check promises ─────────────────────────── */
 const HERO_BENEFITS: L[] = [
   {
-    tr: "Her özgeçmiş ilana göre 0-100 uyum skoruyla okunur",
-    en: "Every resume is read against the role with a 0-100 match score",
+    tr: "Her özgeçmiş ilana göre okunur ve 0-100 arası puanlanır",
+    en: "Every resume is read against the role and scored 0-100",
   },
   {
-    tr: "Adayları tek bir pipeline'da başvurudan işe alıma sürükle",
-    en: "Drag candidates through one pipeline, applied to hired",
+    tr: "Adayları başvurudan işe alıma tek panoda sürükle",
+    en: "Drag candidates from applied to hired on one board",
   },
   {
-    tr: "Mülakatı planla, ekiple skorla ve günler değil saatler içinde işe al",
-    en: "Schedule the interview, score with your team, hire in hours not days",
+    tr: "Kabul ya da ret e-postasını tek tıkla gönder; kabulde takvim ve Meet bağlantısı da gider",
+    en: "Send accept or reject emails in one click; accepts carry the calendar invite and Meet link",
   },
 ];
 
-/* ── Trusted-by company names (inline-SVG marks live in marks.tsx) ──────────── */
-const TRUSTED = ["Northwind", "Parable", "Formwork", "Cedarworks", "Lumen", "Harvest", "Brightline", "Meridian"];
-
-/* ── Stats band — quick proof numbers ───────────────────────────────────────── */
+/* ── Stats band — facts about the product (no usage claims) ─────────────────── */
 const STAT_BAND: { value: string; label: L }[] = [
-  { value: "-50%", label: { tr: "işe alım süresi", en: "time-to-hire" } },
-  { value: "5x", label: { tr: "daha hızlı eleme", en: "faster screening" } },
-  { value: "94%", label: { tr: "skor isabeti", en: "score accuracy" } },
-  { value: "12K+", label: { tr: "elenen aday", en: "candidates screened" } },
+  { value: "0-100", label: { tr: "özgeçmiş uyum puanı", en: "resume fit score" } },
+  { value: "5", label: { tr: "işe alım aşaması", en: "hiring stages" } },
+  { value: "PDF · DOCX", label: { tr: "okunan CV biçimleri", en: "supported CV formats" } },
+  { value: "TR · EN", label: { tr: "arayüz dili", en: "interface languages" } },
 ];
 
 /* ── How-it-works steps (post job → AI screens → interview → hire) ───────────── */
@@ -91,16 +85,16 @@ const HOW_STEPS: { n: string; icon: string; title: L; body: L }[] = [
     icon: "briefcase",
     title: { tr: "İlanı yayınla", en: "Post the job" },
     body: {
-      tr: "Markalı kariyer sayfanı saniyeler içinde aç. Başvurular doğrudan pipeline'a düşer.",
-      en: "Open your branded careers page in seconds. Applications land straight in the pipeline.",
+      tr: "Kariyer sayfanı aç, ilanını yayınla. Başvurular doğrudan aday panona düşer.",
+      en: "Open your careers page and publish the role. Applications land straight on your candidate board.",
     },
   },
   {
     n: "02",
     icon: "sparkles",
-    title: { tr: "AI eler", en: "AI screens" },
+    title: { tr: "Yapay zekâ puanlar", en: "AI screens" },
     body: {
-      tr: "Her özgeçmiş ilana göre okunur, beceri kırılımıyla puanlanır ve en güçlüler öne çıkar.",
+      tr: "Her özgeçmiş ilana göre okunur, becerilere göre puanlanır ve en uygun adaylar öne çıkar.",
       en: "Every resume is read against the role, scored with a skill breakdown, and the strongest surface.",
     },
   },
@@ -109,8 +103,8 @@ const HOW_STEPS: { n: string; icon: string; title: L; body: L }[] = [
     icon: "calendar-check",
     title: { tr: "Mülakat planla", en: "Interview" },
     body: {
-      tr: "Takvimini bağla, uygun saatleri paylaş ve adayı tek tıkla davet et. Çakışma yok.",
-      en: "Connect your calendar, share open slots and invite the candidate in one click. No conflicts.",
+      tr: "Tarihi seç, Meet bağlantısını ekle. Aday takvim dosyasıyla birlikte davet e-postasını alır.",
+      en: "Pick the date and add a Meet link. The candidate gets the invite email with a calendar file.",
     },
   },
   {
@@ -118,174 +112,110 @@ const HOW_STEPS: { n: string; icon: string; title: L; body: L }[] = [
     icon: "check-check",
     title: { tr: "İşe al", en: "Hire" },
     body: {
-      tr: "Ekiple skorla, teklifi hazırla ve kararı ver. Tüm geçmiş tek bir aday kartında.",
-      en: "Score with your team, draft the offer and decide. The whole history on one candidate card.",
+      tr: "Kabul ya da ret kararını ver, e-postayı gönder. Notlar ve geçmiş tek aday kartında kalır.",
+      en: "Make the accept or reject call and send the email. Notes and history stay on one candidate card.",
     },
   },
 ];
 
 /* ── AI-screening deep-dive — a worked example candidate ────────────────────── */
 const SCREEN_EXAMPLE = {
-  name: "Maya Rodriguez",
-  role: { tr: "Kıdemli Frontend Mühendisi", en: "Senior Frontend Engineer" } as L,
-  score: 94,
+  name: "Elif Yıldız",
+  role: { tr: "Satış Uzmanı", en: "Sales Specialist" } as L,
+  score: 91,
   skills: [
-    { label: { tr: "React / TS", en: "React / TS" } as L, value: 96 },
-    { label: { tr: "Sistem tasarımı", en: "System design" } as L, value: 90 },
-    { label: { tr: "Liderlik", en: "Leadership" } as L, value: 88 },
-    { label: { tr: "İletişim", en: "Communication" } as L, value: 95 },
+    { label: { tr: "Satış deneyimi", en: "Sales experience" } as L, value: 93 },
+    { label: { tr: "Müşteri ilişkileri", en: "Customer relations" } as L, value: 90 },
+    { label: { tr: "Raporlama", en: "Reporting" } as L, value: 84 },
+    { label: { tr: "İletişim", en: "Communication" } as L, value: 92 },
   ],
   signals: [
-    { tr: "8 yıllık deneyim ilanın kıdem eşiğini aşıyor", en: "8 years of experience clears the seniority bar" } as L,
-    { tr: "İki SaaS ürününü sıfırdan ölçeklendirmiş", en: "Scaled two SaaS products from zero" } as L,
-    { tr: "Tasarım sistemleri ve erişilebilirlikte güçlü", en: "Strong in design systems and accessibility" } as L,
+    { tr: "5 yıllık B2B satış deneyimi ilanın şartını karşılıyor", en: "5 years of B2B sales meets the role's requirement" } as L,
+    { tr: "Sanayi müşterilerine yönelik bayi ağını yönetmiş", en: "Managed a dealer network serving industrial customers" } as L,
+    { tr: "Excel ve CRM ile haftalık satış raporu hazırlıyor", en: "Prepares weekly sales reports with Excel and a CRM" } as L,
   ],
 };
 
 const SCREEN_POINTS: L[] = [
-  { tr: "İlanın gereksinimlerine göre bağlamsal skorlama", en: "Contextual scoring against the role's requirements" },
-  { tr: "Beceri, deneyim ve uyum bazında şeffaf kırılım", en: "Transparent breakdown across skills, experience and fit" },
-  { tr: "Önyargıyı azaltan, açıklanabilir sinyaller", en: "Explainable signals that reduce bias" },
-  { tr: "Toplu eleme — yüzlerce özgeçmiş saniyeler içinde", en: "Bulk screening — hundreds of resumes in seconds" },
+  { tr: "İlanın gereksinimlerine göre puanlama", en: "Scoring against the role's requirements" },
+  { tr: "Beceri ve deneyim bazında açıklamalı kırılım", en: "Explained breakdown across skills and experience" },
+  { tr: "Puanın nedeni yazılı; karar her zaman sende", en: "The reason behind every score is written out; the decision is always yours" },
+  { tr: "Birden fazla CV'yi aynı anda yükle", en: "Upload several CVs at once" },
 ];
 
 /* ── Pipeline deep-dive points ──────────────────────────────────────────────── */
 const PIPELINE_POINTS: L[] = [
   { tr: "Başvuru → Eleme → Mülakat → Teklif → İşe alım", en: "Applied → Screening → Interview → Offer → Hired" },
-  { tr: "Her sütun skora göre sıralı; en iyiler hep üstte", en: "Each column sorted by score; the best always on top" },
+  { tr: "Her sütun puana göre sıralı; en uygun adaylar hep üstte", en: "Each column sorted by score; the best always on top" },
   { tr: "Adayı tek tıkla bir aşama ilerlet ya da geri al", en: "Advance or move back a candidate one stage in a click" },
-  { tr: "Aşamaya özel skorkartlar ve otomasyonlar", en: "Stage-specific scorecards and automations" },
+  { tr: "Notlar, CV ve gönderilen e-postalar tek aday kartında", en: "Notes, the CV and sent emails on one candidate card" },
 ];
 
 /* ── Who Hatch is for — use-case cards ──────────────────────────────────────── */
 const USE_CASES: { icon: string; title: L; body: L }[] = [
   {
-    icon: "rocket",
-    title: { tr: "Hızlı büyüyen startuplar", en: "Fast-growing startups" },
+    icon: "building-2",
+    title: { tr: "Sanayi ve üretim işletmeleri", en: "Industrial and manufacturing firms" },
     body: {
-      tr: "Tek bir işe alım uzmanı ile düzinelerce ilanı yönet. AI yığını senin yerine sıralar.",
-      en: "Run dozens of roles with a single recruiter. AI sorts the stack so you don't.",
+      tr: "Üretim, depo, satış gibi çok başvuru gelen pozisyonlarda CV'leri puana göre sıraya koy.",
+      en: "For roles that draw many applications, like production, warehouse and sales, rank CVs by score.",
+    },
+  },
+  {
+    icon: "rocket",
+    title: { tr: "Küçük ve orta ölçekli şirketler", en: "Small and mid-sized companies" },
+    body: {
+      tr: "Ayrı bir İK yazılımı almadan başvuruları, mülakatları ve e-postaları tek yerden yönet.",
+      en: "Manage applications, interviews and emails in one place without a separate HR suite.",
     },
   },
   {
     icon: "users",
-    title: { tr: "İşe alım ekipleri", en: "Talent teams" },
+    title: { tr: "İnsan kaynakları uzmanları", en: "HR specialists" },
     body: {
-      tr: "Skorkartlar, notlar ve roller ile tüm ekip aynı adayı tek yerde değerlendirir.",
-      en: "Scorecards, notes and roles let the whole team evaluate each candidate in one place.",
+      tr: "Tablo ve e-posta kalabalığından çık. Her adayın notu, CV'si ve geçmişi kartında.",
+      en: "Leave the spreadsheet and inbox pile behind. Every candidate's notes, CV and history on one card.",
     },
   },
   {
-    icon: "building-2",
-    title: { tr: "İşe alım ajansları", en: "Recruiting agencies" },
+    icon: "briefcase",
+    title: { tr: "İşe alım danışmanlığı yapanlar", en: "Recruitment consultants" },
     body: {
-      tr: "Birden çok müşteri için ayrı pipeline'lar yürüt, en güçlü adayları saniyeler içinde sun.",
-      en: "Run separate pipelines per client and surface your strongest candidates in seconds.",
-    },
-  },
-  {
-    icon: "globe",
-    title: { tr: "Uzaktan-öncelikli şirketler", en: "Remote-first companies" },
-    body: {
-      tr: "Saat dilimleri ve markalı kariyer sayfasıyla dünyanın her yerinden işe al.",
-      en: "Hire from anywhere with time-zone-aware scheduling and a branded careers page.",
+      tr: "Her ilanı ayrı yönet, gelen adayları puanla ve kabul ya da ret yanıtını hızlıca ilet.",
+      en: "Manage each role separately, score incoming candidates and send accept or reject replies fast.",
     },
   },
 ];
 
 /* ── Comparison table rows (spreadsheets+email / generic ATS / Hatch) ───────── */
 type CompareValue = boolean | L | string;
-const COMPARE: { feature: L; manual: CompareValue; generic: CompareValue; hatch: CompareValue }[] = [
-  { feature: { tr: "AI uyum skorlaması", en: "AI match scoring" }, manual: false, generic: { tr: "Eklenti", en: "Add-on" }, hatch: true },
-  { feature: { tr: "Özgeçmiş ayrıştırma", en: "Resume parsing" }, manual: { tr: "Manuel", en: "Manual" }, generic: true, hatch: true },
-  { feature: { tr: "Pipeline kanban", en: "Pipeline kanban" }, manual: false, generic: true, hatch: true },
-  { feature: { tr: "Mülakat planlama", en: "Interview scheduling" }, manual: { tr: "E-posta gidiş-gelişi", en: "Email back-and-forth" }, generic: { tr: "Kısmi", en: "Partial" }, hatch: true },
-  { feature: { tr: "Markalı kariyer sayfası", en: "Branded careers page" }, manual: false, generic: { tr: "Ekstra ücret", en: "Extra fee" }, hatch: true },
-  { feature: { tr: "İşbirliği & skorkartlar", en: "Collaboration & scorecards" }, manual: { tr: "Dağınık", en: "Scattered" }, generic: { tr: "Kısmi", en: "Partial" }, hatch: true },
-  { feature: { tr: "İşe alım analitiği", en: "Hiring analytics" }, manual: false, generic: { tr: "Temel", en: "Basic" }, hatch: true },
-  { feature: { tr: "Kurulum süresi", en: "Time to set up" }, manual: { tr: "Sürekli", en: "Ongoing" }, generic: { tr: "Haftalar", en: "Weeks" }, hatch: { tr: "Dakikalar", en: "Minutes" } },
-];
-
-/* ── Testimonials — SVG-initial avatars + metric chips ──────────────────────── */
-const TESTIMONIALS: { quote: L; name: string; role: L; initials: string; metric: L }[] = [
-  {
-    quote: {
-      tr: "İşe alım süremizi yarıya indirdik. AI yığını sıralıyor, biz sadece en iyi beşi konuşuyoruz.",
-      en: "We cut our time-to-hire in half. AI ranks the stack and we only talk to the top five.",
-    },
-    name: "Maria Gomez",
-    role: { tr: "İK Direktörü · Northwind", en: "Head of People · Northwind" },
-    initials: "MG",
-    metric: { tr: "İşe alım süresi -50%", en: "Time-to-hire -50%" },
-  },
-  {
-    quote: {
-      tr: "Bir öğleden sonra 400 başvuruyu eledik. Daha önce bir hafta sürerdi.",
-      en: "We screened 400 applications in one afternoon. It used to take a week.",
-    },
-    name: "Liam Chen",
-    role: { tr: "İşe Alım Lideri · Parable", en: "Recruiting Lead · Parable" },
-    initials: "LC",
-    metric: { tr: "400 aday / 1 öğleden sonra", en: "400 candidates / 1 afternoon" },
-  },
-  {
-    quote: {
-      tr: "Pipeline kanban tüm ekibi aynı sayfaya getirdi. Artık hiçbir aday gözden kaçmıyor.",
-      en: "The pipeline kanban put the whole team on the same page. No candidate slips through now.",
-    },
-    name: "Nadia Park",
-    role: { tr: "Kurucu · Formwork", en: "Founder · Formwork" },
-    initials: "NP",
-    metric: { tr: "0 kaçan aday", en: "0 dropped candidates" },
-  },
-  {
-    quote: {
-      tr: "Skorkartlar ve notlar sayesinde işe alım kararları artık objektif ve hızlı.",
-      en: "With scorecards and notes, hiring decisions are objective and fast now.",
-    },
-    name: "Tom Reilly",
-    role: { tr: "Müh. Müdürü · Cedarworks", en: "Eng Manager · Cedarworks" },
-    initials: "TR",
-    metric: { tr: "2x daha hızlı karar", en: "2x faster decisions" },
-  },
-  {
-    quote: {
-      tr: "Markalı kariyer sayfasıyla nitelikli başvuru üç katına çıktı. Hepsi tek pipeline'da.",
-      en: "The branded careers page tripled our qualified applications. All in one pipeline.",
-    },
-    name: "Aisha Khan",
-    role: { tr: "CEO · Lumen", en: "CEO · Lumen" },
-    initials: "AK",
-    metric: { tr: "3x nitelikli başvuru", en: "3x qualified applicants" },
-  },
-  {
-    quote: {
-      tr: "Anahtarsız demo ile beş dakikada denedik, bir günde kendi markamıza geçirdik.",
-      en: "Tried the keyless demo in five minutes, branded it as ours in a day.",
-    },
-    name: "Diego Santos",
-    role: { tr: "Operasyon · Harvest", en: "Ops · Harvest" },
-    initials: "DS",
-    metric: { tr: "1 günde canlı", en: "Live in a day" },
-  },
+const COMPARE: { feature: L; manual: CompareValue; hatch: CompareValue }[] = [
+  { feature: { tr: "Yapay zekâ uyum puanı", en: "AI fit score" }, manual: false, hatch: true },
+  { feature: { tr: "Özgeçmişi okuyup özetleme", en: "Reading and summarising resumes" }, manual: { tr: "Elle", en: "By hand" }, hatch: true },
+  { feature: { tr: "Aday panosu (kanban)", en: "Candidate board (kanban)" }, manual: false, hatch: true },
+  { feature: { tr: "Mülakat daveti ve takvim dosyası", en: "Interview invite and calendar file" }, manual: { tr: "E-posta gidiş-gelişi", en: "Email back-and-forth" }, hatch: true },
+  { feature: { tr: "Kabul ve ret e-postası", en: "Accept and reject emails" }, manual: { tr: "Her seferinde yazılır", en: "Written each time" }, hatch: { tr: "Tek tıkla", en: "One click" } },
+  { feature: { tr: "Kariyer sayfası", en: "Careers page" }, manual: false, hatch: true },
+  { feature: { tr: "İşe alım analitiği", en: "Hiring analytics" }, manual: false, hatch: true },
+  { feature: { tr: "Kurulum süresi", en: "Time to set up" }, manual: { tr: "Sürekli", en: "Ongoing" }, hatch: { tr: "Dakikalar", en: "Minutes" } },
 ];
 
 /* ── Collaboration / scheduling / analytics highlight cards ─────────────────── */
-const HIGHLIGHTS: { icon: typeof Users; title: L; body: L }[] = [
+const HIGHLIGHTS: { icon: typeof Mail; title: L; body: L }[] = [
   {
-    icon: Users,
-    title: { tr: "Ekip işbirliği", en: "Team collaboration" },
-    body: { tr: "Skorkartlar, @bahsetmeler ve roller — tek aday, tek geçmiş.", en: "Scorecards, @mentions and roles — one candidate, one history." },
+    icon: Mail,
+    title: { tr: "Kabul ve ret e-postası", en: "Accept and reject emails" },
+    body: { tr: "Tek tıkla adaya hazır, nazik bir e-posta gönder. Kabulde takvim dosyası ve Meet bağlantısı eklenir.", en: "Send a ready, courteous email in one click. Accepts include a calendar file and the Meet link." },
   },
   {
     icon: CalendarCheck,
     title: { tr: "Mülakat planlama", en: "Interview scheduling" },
-    body: { tr: "Takvimini bağla, çakışmasız davet gönder, saat dilimlerini unut.", en: "Connect your calendar, send conflict-free invites, forget time zones." },
+    body: { tr: "Tarih, süre ve görüşmeciyi gir. Davet Türkiye saatiyle gider, aday tek tıkla takvimine ekler.", en: "Enter the date, length and interviewer. The invite goes out in local time and the candidate adds it in one click." },
   },
   {
     icon: ShieldCheck,
-    title: { tr: "Güvenli & senin verin", en: "Secure & your data" },
-    body: { tr: "Aday verisi kendi Supabase'inde, roller ve denetim kaydıyla.", en: "Candidate data in your own Supabase, governed by roles and an audit log." },
+    title: { tr: "Verilerin sana özel", en: "Your data stays yours" },
+    body: { tr: "Aday verileri yalnızca senin hesabında durur. Başvuru formunda KVKK aydınlatma metni yer alır.", en: "Candidate data stays in your account only. The application form carries a privacy notice." },
   },
 ];
 
@@ -296,8 +226,8 @@ const HIGHLIGHTS: { icon: typeof Users; title: L; body: L }[] = [
    candidate moves — pure useState, no deps.
    ───────────────────────────────────────────────────────────────────────────── */
 const DEMO_CANDIDATE = {
-  name: "Daniel Okafor",
-  role: { tr: "Kıdemli Frontend Mühendisi", en: "Senior Frontend Engineer" } as L,
+  name: "Mehmet Kaya",
+  role: { tr: "Muhasebe Uzmanı", en: "Accounting Specialist" } as L,
   score: 88,
 };
 
@@ -368,7 +298,7 @@ function InlineScreeningDemo() {
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
             <Sparkles className="h-3 w-3" />
-            {lang === "tr" ? "AI eleme" : "AI screening"}
+            {lang === "tr" ? "Örnek aday · AI puanı" : "Sample candidate · AI score"}
           </span>
           <button
             onClick={reset}
@@ -423,7 +353,7 @@ function InlineScreeningDemo() {
           className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary py-2.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           {!screened
-            ? lang === "tr" ? "AI ile ele" : "Screen with AI"
+            ? lang === "tr" ? "Yapay zekâ ile puanla" : "Screen with AI"
             : atEnd
               ? lang === "tr" ? "İşe alındı 🎉" : "Hired 🎉"
               : lang === "tr" ? "Bir aşama ilerlet" : "Advance one stage"}
@@ -433,7 +363,7 @@ function InlineScreeningDemo() {
 
         {/* Pipeline progress dots */}
         <div className="mt-5">
-          <p className="label-mono mb-2 text-muted-foreground">{lang === "tr" ? "Pipeline ilerlemesi" : "Pipeline progress"}</p>
+          <p className="label-mono mb-2 text-muted-foreground">{lang === "tr" ? "Süreç ilerlemesi" : "Progress"}</p>
           <div className="flex items-center gap-1">
             {STAGES.map((s, i) => {
               const reached = screened && i <= stageIdx;
@@ -458,7 +388,7 @@ function InlineScreeningDemo() {
         <div className="flex items-start justify-between">
           <div>
             <h3 className="font-display text-[15px] font-semibold tracking-tight">
-              {lang === "tr" ? "İşe alım hunisi" : "Hiring funnel"}
+              {lang === "tr" ? "İşe alım hunisi (örnek veri)" : "Hiring funnel (sample data)"}
             </h3>
             <p className="text-xs text-muted-foreground">
               {lang === "tr" ? "Aday ilerledikçe canlı güncellenir" : "Updates live as the candidate moves"}
@@ -466,7 +396,7 @@ function InlineScreeningDemo() {
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
             {funnelData[STAGES.length - 1].pct}%
-            <span className="font-normal">{lang === "tr" ? "dönüşüm" : "convert"}</span>
+            <span className="font-normal">{lang === "tr" ? "işe alım oranı" : "hire rate"}</span>
           </span>
         </div>
 
@@ -503,12 +433,12 @@ function InlineScreeningDemo() {
         <p className="mt-4 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted-foreground">
           {!screened
             ? lang === "tr"
-              ? "Soldaki adayı AI ile elemeye başla — huni canlı güncellenecek."
+              ? "Soldaki adayı yapay zekâ ile puanla — huni canlı güncellenecek."
               : "Screen the candidate on the left — the funnel will update live."
             : atEnd
               ? lang === "tr"
-                ? "Daniel işe alındı. Tek pipeline, başvurudan teklife — hepsi izlenebilir."
-                : "Daniel is hired. One pipeline, applied to offer — all traceable."
+                ? `${DEMO_CANDIDATE.name.split(" ")[0]} işe alındı. Başvurudan işe alıma tek akış, hepsi izlenebilir.`
+                : `${DEMO_CANDIDATE.name.split(" ")[0]} is hired. One flow from application to hire, all traceable.`
               : lang === "tr"
                 ? "Adayı ilerlettikçe her aşamadaki sayım yeniden ağırlıklanır."
                 : "As the candidate advances, each stage's count re-weights."}
@@ -529,52 +459,48 @@ export default function LandingPage() {
   const sectionCopy = {
     demoTitle: { tr: "Bir adayın işe alıma yolculuğu", en: "Watch a candidate become a hire" } as L,
     demoSub: {
-      tr: "AI eler, sen pipeline'ı ilerlet ve işe alım hunisi gözünün önünde yeniden şekillensin — sadece tıkla.",
-      en: "AI screens, you advance the pipeline, and the hiring funnel reshapes before your eyes — just click.",
+      tr: "Yapay zekâ puanlasın, sen adayı ilerlet. Huni gözünün önünde değişsin; aşağıdaki aday ve sayılar örnektir.",
+      en: "AI scores, you advance the candidate. The funnel reshapes before your eyes; the candidate and numbers below are samples.",
     } as L,
     featuresTitle: { tr: "İşe almak için ihtiyacın olan her şey", en: "Everything you need to hire" } as L,
     featuresSub: {
-      tr: "Eleme'den teklife, kariyer sayfasından analitiğe — tek panel.",
+      tr: "Puanlamadan e-postaya, kariyer sayfasından analitiğe — tek panel.",
       en: "From screening to offer, careers page to analytics — in one panel.",
     } as L,
     howTitle: { tr: "Dört adımda işe al", en: "Hire in four steps" } as L,
     howSub: {
-      tr: "İlanı yayınla, AI elesin, mülakatı planla, işe al. İk-Mete aradaki her şeyi halleder.",
+      tr: "İlanı yayınla, yapay zekâ puanlasın, mülakatı planla, kararını ver. İk-Mete aradaki işleri toparlar.",
       en: "Post the role, let AI screen, schedule the interview, hire. İk-Mete handles everything in between.",
     } as L,
-    screenTitle: { tr: "AI eleme, açıklanabilir şekilde", en: "AI screening, made explainable" } as L,
+    screenTitle: { tr: "Yapay zekâ puanı, açıklamasıyla", en: "AI screening, made explainable" } as L,
     screenSub: {
-      tr: "Her skor bir kırılımla gelir — neden bu puan, hangi kriterler karşılandı.",
+      tr: "Her puan bir açıklamayla gelir: neden bu puan, hangi şartlar karşılandı. Aşağıdaki aday örnektir.",
       en: "Every score comes with a breakdown — why this number, which criteria were met.",
     } as L,
-    pipelineTitle: { tr: "Tüm pipeline tek bakışta", en: "Your whole pipeline at a glance" } as L,
+    pipelineTitle: { tr: "Tüm süreç tek bakışta", en: "Your whole pipeline at a glance" } as L,
     pipelineSub: {
-      tr: "Adayları aşamalar arasında sürükle. Hiçbir başvuru gözden kaçmaz.",
+      tr: "Adayları aşamalar arasında sürükle. Hiçbir başvuru gözden kaçmaz. Görünen adaylar örnektir.",
       en: "Drag candidates across stages. No application ever slips.",
     } as L,
     useCasesTitle: { tr: "İk-Mete kimler için?", en: "Who İk-Mete is for" } as L,
-    useCasesSub: { tr: "İşe alan her ekip için bir akış.", en: "A flow for every team that hires." } as L,
-    compareTitle: { tr: "Neden ", en: "Why " } as L,
+    useCasesSub: { tr: "Az sayıda kişiyle çok başvuru yöneten herkes için.", en: "A flow for every team that hires." } as L,
+    compareTitle: { tr: "Neden İk-Mete?", en: "Why İk-Mete?" } as L,
     compareSub: {
-      tr: "Tablolar + e-posta ve genel ATS'lerle karşılaştır.",
-      en: "Compared to spreadsheets + email and generic ATSs.",
+      tr: "Tablo ve e-postayla yürüttüğün işe alım süreciyle karşılaştır.",
+      en: "Compared to hiring run on spreadsheets and email.",
     } as L,
-    testimonialsTitle: { tr: "İşe alım ekipleri İk-Mete'yi seviyor", en: "Talent teams love İk-Mete" } as L,
-    testimonialsSub: { tr: "Daha hızlı, daha iyi işe alan ekiplerden.", en: "From teams hiring faster and better." } as L,
-    pricingTitle: { tr: "Basit, ekibinle büyüyen fiyatlandırma", en: "Simple pricing that grows with you" } as L,
-    pricingSub: { tr: "Ücretsiz başlayın, ihtiyaç duydukça yükseltin. Sürpriz ücret yok.", en: "Start free and upgrade when you need to. No surprise fees." } as L,
-    popular: { tr: "En popüler", en: "Most popular" } as L,
+    pricingTitle: { tr: "Test sürecinde ücretsiz", en: "Free during the test phase" } as L,
+    pricingSub: { tr: "Şimdilik ödeme sistemi yok. Geri bildirimlerinize göre fiyatı birlikte belirleyeceğiz.", en: "There is no payment system yet. We will set pricing together, based on your feedback." } as L,
     faqTitle: { tr: "Sıkça sorulanlar", en: "Frequently asked" } as L,
-    faqSub: { tr: "Cevabını bulamadın mı? Ekibimize yaz.", en: "Can't find an answer? Reach our team." } as L,
+    faqSub: { tr: "Aklına takılan başka bir şey varsa geri bildirim olarak ilet, birlikte yanıtlayalım.", en: "Anything else on your mind? Send it as feedback and we will answer together." } as L,
     ctaTitle: { tr: "Bir sonraki işe alımını bugün başlat", en: "Start your next hire today" } as L,
     ctaSub: {
-      tr: "Anahtarsız demo modda aç, hazır olunca LLM'i ve Supabase'i bağla.",
-      en: "Open the keyless demo, then wire your LLM and Supabase when you're ready.",
+      tr: "Ücretsiz hesap aç, ilk ilanını yayınla ve gelen ilk başvuruyu puanla.",
+      en: "Create a free account, publish your first role and score the first application.",
     } as L,
-    trustedBy: { tr: "Modern işe alım ekipleri tarafından kullanılıyor", en: "Used by modern talent teams" } as L,
     liveFlow: { tr: "Canlı akış", en: "Live flow" } as L,
-    screenEyebrow: { tr: "AI eleme", en: "AI screening" } as L,
-    pipelineEyebrow: { tr: "Pipeline", en: "Pipeline" } as L,
+    screenEyebrow: { tr: "Yapay zekâ puanı", en: "AI screening" } as L,
+    pipelineEyebrow: { tr: "Aday panosu", en: "Pipeline" } as L,
   };
 
   return (
@@ -625,8 +551,8 @@ export default function LandingPage() {
 
             <p className="mt-4 text-xs text-muted-foreground">
               {lang === "tr"
-                ? "Kredi kartı gerekmez · Anahtarsız demo · 5 dakikada kurulum"
-                : "No credit card · Keyless demo · 5-minute setup"}
+                ? "Kredi kartı gerekmez · Test sürecinde ücretsiz"
+                : "No credit card · Free during the test phase"}
             </p>
           </div>
 
@@ -641,26 +567,13 @@ export default function LandingPage() {
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
               <div className="leading-tight">
-                <p className="text-[11px] font-semibold">{lang === "tr" ? "AI 23 adayı eledi" : "AI screened 23"}</p>
-                <p className="text-[9.5px] text-muted-foreground">{lang === "tr" ? "en iyi 4 öne çıktı" : "top 4 surfaced"}</p>
+                <p className="text-[11px] font-semibold">{lang === "tr" ? "Yapay zekâ puanladı" : "AI scored"}</p>
+                <p className="text-[9.5px] text-muted-foreground">{lang === "tr" ? "en uygunlar üstte" : "best matches on top"}</p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Trusted-by row */}
-        <div className="border-y border-border bg-card/50">
-          <div className="mx-auto max-w-6xl px-5 py-6">
-            <p className="text-center text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-              {tt(sectionCopy.trustedBy)}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 sm:gap-x-12">
-              {TRUSTED.map((c) => (
-                <CompanyMark key={c} name={c} />
-              ))}
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* ── STATS BAND ────────────────────────────────────────────────────── */}
@@ -695,8 +608,8 @@ export default function LandingPage() {
             </h3>
             <p className="mt-3 max-w-md text-muted-foreground">
               {lang === "tr"
-                ? "AI sıralar ve önerir; her aşamada kararı sen verirsin. Maya'yı pipeline boyunca ilerlet."
-                : "AI ranks and recommends; you decide at every stage. Advance Maya through the pipeline."}
+                ? "Yapay zekâ sıralar ve önerir; her aşamada kararı sen verirsin. Örnek adayı aşama aşama ilerlet."
+                : "AI ranks and recommends; you decide at every stage. Advance the sample candidate stage by stage."}
             </p>
             <div className="mt-6 grid grid-cols-3 gap-3">
               {m.stats.slice(0, 3).map((s) => (
@@ -898,10 +811,7 @@ export default function LandingPage() {
                 <tr className="border-b border-border">
                   <th className="px-5 py-4 text-left font-medium text-muted-foreground"></th>
                   <th className="px-5 py-4 text-center font-medium text-muted-foreground">
-                    {lang === "tr" ? "Tablolar + e-posta" : "Spreadsheets + email"}
-                  </th>
-                  <th className="px-5 py-4 text-center font-medium text-muted-foreground">
-                    {lang === "tr" ? "Genel ATS" : "Generic ATS"}
+                    {lang === "tr" ? "Tablo + e-posta" : "Spreadsheets + email"}
                   </th>
                   <th className="bg-primary/[0.04] px-5 py-4 text-center">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
@@ -916,7 +826,6 @@ export default function LandingPage() {
                   <tr key={tt(row.feature)} className={cn("border-b border-border/60 last:border-0", i % 2 === 1 && "bg-muted/20")}>
                     <td className="px-5 py-3.5 font-medium">{tt(row.feature)}</td>
                     <CompareCell value={row.manual} lang={lang} />
-                    <CompareCell value={row.generic} lang={lang} />
                     <CompareCell value={row.hatch} lang={lang} highlight />
                   </tr>
                 ))}
@@ -926,122 +835,39 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── METRICS BAND ──────────────────────────────────────────────────── */}
-      <section className="border-y border-border bg-muted/30">
-        <div className="mx-auto max-w-6xl px-5 py-16">
-          <div className="grid gap-6 sm:grid-cols-3">
-            {[
-              { icon: Clock, value: "-50%", label: { tr: "ortalama işe alım süresi", en: "average time-to-hire" } as L },
-              { icon: Sparkles, value: "5x", label: { tr: "daha hızlı eleme", en: "faster screening" } as L },
-              { icon: Star, value: "4.9/5", label: { tr: "işe alım ekibi memnuniyeti", en: "talent team satisfaction" } as L },
-            ].map((s) => {
-              const I = s.icon;
-              return (
-                <div key={s.value} className="flex items-center gap-4 rounded-2xl border border-border bg-card p-6 shadow-soft">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <I className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <p className="font-display text-3xl font-extrabold tracking-tight">{s.value}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{tt(s.label)}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ── TESTIMONIALS ──────────────────────────────────────────────────── */}
-      <section className="mx-auto max-w-6xl px-5 py-20">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{tt(sectionCopy.testimonialsTitle)}</h2>
-          <p className="mt-3 text-muted-foreground">{tt(sectionCopy.testimonialsSub)}</p>
-        </div>
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {TESTIMONIALS.map((tm) => (
-            <figure key={tm.name} className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-soft">
-              <Quote className="h-5 w-5 text-primary/30" />
-              <blockquote className="mt-3 flex-1 text-[14.5px] leading-relaxed text-foreground/90">
-                {tt(tm.quote)}
-              </blockquote>
-              <div className="mt-5 flex items-center gap-3 border-t border-border pt-4">
-                {/* SVG-initial avatar */}
-                <Avatar name={tm.name} size={40} />
-                <div className="min-w-0 flex-1">
-                  <figcaption className="text-sm font-semibold leading-tight">{tm.name}</figcaption>
-                  <p className="truncate text-xs text-muted-foreground">{tt(tm.role)}</p>
-                </div>
-                <span className="rounded-full bg-success/10 px-2 py-1 text-[11px] font-semibold text-success">{tt(tm.metric)}</span>
-              </div>
-            </figure>
-          ))}
-        </div>
-        <div className="mt-8 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Star key={i} className="h-4 w-4 fill-warning text-warning" />
-          ))}
-          <span className="ml-2">{lang === "tr" ? "4.9/5 · 240+ ekip" : "4.9/5 · 240+ teams"}</span>
-        </div>
-      </section>
-
-      {/* ── PRICING ───────────────────────────────────────────────────────── */}
+      {/* ── PRICING (no payments yet) ────────────────────────────────────── */}
       <section id="pricing" className="border-t border-border bg-muted/30">
-        <div className="mx-auto max-w-6xl px-5 py-20">
+        <div className="mx-auto max-w-3xl px-5 py-20">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{tt(sectionCopy.pricingTitle)}</h2>
             <p className="mt-3 text-muted-foreground">{tt(sectionCopy.pricingSub)}</p>
           </div>
-          <div className="mt-12 grid gap-5 lg:grid-cols-3">
-            {m.pricing.map((tier) => (
-              <div
-                key={tier.name}
-                className={cn(
-                  "flex flex-col rounded-2xl border bg-card p-7 shadow-soft",
-                  tier.featured ? "border-primary/40 shadow-pop ring-1 ring-primary/20" : "border-border",
-                )}
-              >
-                {tier.featured && (
-                  <span className="mb-3 inline-flex w-fit items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground">
-                    <Star className="h-3 w-3 fill-current" />
-                    {tt(sectionCopy.popular)}
+          <div className="mt-10 rounded-2xl border border-primary/40 bg-card p-7 shadow-pop ring-1 ring-primary/20 sm:p-9">
+            <ul className="grid gap-3 text-[15px] sm:grid-cols-2">
+              {(lang === "tr"
+                ? ["Kariyer sayfası ve ilan yayınlama", "CV yükleme ve yapay zekâ puanı", "Aday panosu ve notlar", "Mülakat daveti ve takvim dosyası", "Kabul ve ret e-postası", "Analitik"]
+                : ["Careers page and job posting", "CV upload and AI score", "Candidate board and notes", "Interview invite and calendar file", "Accept and reject emails", "Analytics"]
+              ).map((f) => (
+                <li key={f} className="flex items-start gap-2.5">
+                  <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-success/12 text-success">
+                    <Check className="h-2.5 w-2.5" strokeWidth={3} />
                   </span>
-                )}
-                <h3 className="font-semibold tracking-tight">{tier.name}</h3>
-                <div className="mt-2 flex items-baseline gap-1">
-                  <span className="font-display text-4xl font-extrabold tracking-tight">{typeof tier.price === "string" ? tier.price : t(tier.price)}</span>
-                  {tier.period && <span className="text-sm text-muted-foreground">{t(tier.period)}</span>}
-                </div>
-                <p className="mt-1.5 text-sm text-muted-foreground">{t(tier.tagline)}</p>
-                <ul className="mt-6 flex-1 space-y-3 text-sm">
-                  {tier.features.map((f) => (
-                    <li key={t(f)} className="flex items-start gap-2.5">
-                      <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-success/12 text-success">
-                        <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                      </span>
-                      {t(f)}
-                    </li>
-                  ))}
-                </ul>
-                <Link
-                  href="/signup"
-                  className={cn(
-                    "mt-7 inline-flex h-11 items-center justify-center rounded-xl text-sm font-semibold transition-all",
-                    tier.featured
-                      ? "bg-primary text-primary-foreground shadow-sm hover:opacity-90"
-                      : "border border-border bg-card text-foreground hover:bg-muted",
-                  )}
-                >
-                  {t(tier.cta)}
-                </Link>
-              </div>
-            ))}
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/signup"
+              className="mt-8 inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+            >
+              {t(m.heroCtaPrimary)}
+            </Link>
+            <p className="mt-4 text-center text-xs text-muted-foreground">
+              {lang === "tr"
+                ? "Ücretli planlar yayına geçmeden önce duyurulur. Test sürecinde sizden ödeme alınmaz."
+                : "Paid plans are announced before launch. You are not charged during the test phase."}
+            </p>
           </div>
-          <p className="mt-8 text-center text-xs text-muted-foreground">
-            {lang === "tr"
-              ? "Fiyatlara KDV dahil değildir. Kredi kartı gerekmez, istediğiniz zaman iptal edebilirsiniz."
-              : "Prices exclude VAT. No credit card required, cancel any time."}
-          </p>
         </div>
       </section>
 
@@ -1076,7 +902,7 @@ export default function LandingPage() {
             <span className="grid h-5 w-5 place-items-center rounded-full bg-primary/10 text-primary">
               <Sparkles className="h-3 w-3" />
             </span>
-            <span>{lang === "tr" ? "AI destekli işe alım" : "AI-powered hiring"}</span>
+            <span>{lang === "tr" ? "Yapay zekâ destekli işe alım" : "AI-powered hiring"}</span>
           </div>
           <h2 className="mx-auto max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{tt(sectionCopy.ctaTitle)}</h2>
           <p className="mx-auto mt-3 max-w-xl text-muted-foreground">{tt(sectionCopy.ctaSub)}</p>
