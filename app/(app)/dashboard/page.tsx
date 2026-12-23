@@ -17,17 +17,19 @@ import { Avatar } from "@/components/app/avatar";
 import { ScoreBadge } from "@/components/app/score";
 import { FunnelChart, BarBreakdown } from "@/components/app/charts";
 import { CandidateDrawer } from "@/components/app/candidate-drawer";
+import { WorkspaceNotice } from "@/components/app/workspace-notice";
 import { Icon } from "@/components/ui/icon";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
 import {
-  candidates as seedCandidates,
-  jobs,
-  applicantsFor,
-  kpis,
-  funnel,
+  useWorkspace,
+  applicantCount,
+  workspaceKpis,
+  workspaceFunnel,
+  workspaceSources,
+} from "@/lib/data/workspace";
+import {
   funnelMeta,
-  sourceBreakdown,
   screeningMeta,
   STAGES,
   STAGE_META,
@@ -46,37 +48,33 @@ const JOB_STATUS: Record<string, { tr: string; en: string; tone: string }> = {
 export default function DashboardPage() {
   const { t, lang } = useLang();
 
-  // Single source of truth for candidate state — moving cards mutates this.
-  const [rows, setRows] = useState<Candidate[]>(seedCandidates);
-  const [selected, setSelected] = useState<string | null>("cand1");
+  // Single source of truth for candidate state — moving cards updates it (and Supabase when live).
+  const { candidates: rows, jobs, loading, error, live, setStage } = useWorkspace();
+  const [picked, setPicked] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [query, setQuery] = useState("");
 
+  // Until the user picks someone, spotlight the top-scored candidate.
+  const selected = picked ?? [...rows].sort((a, b) => b.score - a.score)[0]?.id ?? null;
+  const setSelected = setPicked;
   const selectedCandidate = rows.find((c) => c.id === selected) ?? null;
 
-  function advance(id: string, stage: Stage) {
-    setRows((rs) => rs.map((c) => (c.id === id ? { ...c, stage } : c)));
-  }
+  const advance = setStage;
 
-  // Move a kanban card one stage forward (the "drag-feel" affordance).
-  function moveForward(id: string) {
-    setRows((rs) =>
-      rs.map((c) => {
-        if (c.id !== id) return c;
-        const i = STAGES.indexOf(c.stage);
-        return { ...c, stage: STAGES[Math.min(i + 1, STAGES.length - 1)] };
-      }),
-    );
+  // Move a kanban card one stage forward / back (the "drag-feel" affordance).
+  function step(id: string, dir: 1 | -1) {
+    const c = rows.find((r) => r.id === id);
+    if (!c) return;
+    const i = STAGES.indexOf(c.stage);
+    setStage(id, STAGES[Math.min(Math.max(i + dir, 0), STAGES.length - 1)]);
   }
-  function moveBack(id: string) {
-    setRows((rs) =>
-      rs.map((c) => {
-        if (c.id !== id) return c;
-        const i = STAGES.indexOf(c.stage);
-        return { ...c, stage: STAGES[Math.max(i - 1, 0)] };
-      }),
-    );
-  }
+  const moveForward = (id: string) => step(id, 1);
+  const moveBack = (id: string) => step(id, -1);
+
+  const kpis = workspaceKpis(rows, jobs, live);
+  const funnel = workspaceFunnel(rows, live);
+  const sourceBreakdown = workspaceSources(rows, live);
+  const funnelTop = funnel[0].value || 1;
 
   const byStage = useMemo(() => {
     const map: Record<Stage, Candidate[]> = { applied: [], screening: [], interview: [], offer: [], hired: [] };
@@ -95,7 +93,7 @@ export default function DashboardPage() {
     label: t(STAGE_META[f.stage].label),
     value: f.value,
     color: STAGE_META[f.stage].color,
-    pct: i === 0 ? "100%" : `${Math.round((f.value / funnel[0].value) * 100)}%`,
+    pct: i === 0 ? "100%" : `${Math.round((f.value / funnelTop) * 100)}%`,
   }));
 
   return (
@@ -126,6 +124,8 @@ export default function DashboardPage() {
               </button>
             </div>
           </div>
+
+          <WorkspaceNotice loading={loading} error={error} />
 
           {/* Stat row */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -333,7 +333,7 @@ export default function DashboardPage() {
                   <p className="text-xs text-muted-foreground">{t(funnelMeta.subtitle)}</p>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
-                  {Math.round((funnel[funnel.length - 1].value / funnel[0].value) * 100)}%
+                  {Math.round((funnel[funnel.length - 1].value / funnelTop) * 100)}%
                   <span className="font-normal">{lang === "tr" ? "dönüşüm" : "convert"}</span>
                 </span>
               </div>
@@ -377,7 +377,7 @@ export default function DashboardPage() {
                       <p className="truncate text-xs text-muted-foreground">{t(j.dept)} · {t(j.location)}</p>
                     </div>
                     <span className="tnum hidden text-[13px] text-muted-foreground sm:block">
-                      {applicantsFor(j.id)} {lang === "tr" ? "başvuru" : "applicants"}
+                      {applicantCount(rows, j.id)} {lang === "tr" ? "başvuru" : "applicants"}
                     </span>
                     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize", st.tone)}>
                       {lang === "tr" ? st.tr : st.en}

@@ -5,29 +5,22 @@ import { Search, Plus, SlidersHorizontal } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreBadge } from "@/components/app/score";
 import { CandidateDrawer } from "@/components/app/candidate-drawer";
+import { WorkspaceNotice } from "@/components/app/workspace-notice";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
-import {
-  candidates as seedCandidates,
-  STAGES,
-  STAGE_META,
-  SOURCE_META,
-  type Candidate,
-  type Stage,
-} from "@/lib/demo/data";
+import { useWorkspace } from "@/lib/data/workspace";
+import { STAGES, STAGE_META, SOURCE_META, type Stage } from "@/lib/demo/data";
 
 export default function CandidatesPage() {
   const { t, lang } = useLang();
-  const [rows, setRows] = useState<Candidate[]>(seedCandidates);
+  const { candidates: rows, loading, error, setStage } = useWorkspace();
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<Stage | "all">("all");
 
   const selectedCandidate = rows.find((c) => c.id === selected) ?? null;
 
-  function advance(id: string, stage: Stage) {
-    setRows((rs) => rs.map((c) => (c.id === id ? { ...c, stage } : c)));
-  }
+  const advance = setStage;
 
   const filtered = rows
     .filter((c) => stageFilter === "all" || c.stage === stageFilter)
@@ -51,6 +44,8 @@ export default function CandidatesPage() {
               {lang === "tr" ? "Aday ekle" : "Add candidate"}
             </button>
           </div>
+
+          <WorkspaceNotice loading={loading} error={error} />
 
           {/* Stage filter chips */}
           <div className="flex flex-wrap items-center gap-2">

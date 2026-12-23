@@ -3,9 +3,10 @@
 import { Plus, Users, MapPin, Briefcase, ArrowUpRight } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreBadge } from "@/components/app/score";
+import { WorkspaceNotice } from "@/components/app/workspace-notice";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
-import { jobs, candidates, applicantsFor } from "@/lib/demo/data";
+import { useWorkspace, applicantCount } from "@/lib/data/workspace";
 
 const JOB_STATUS: Record<string, { tr: string; en: string; tone: string }> = {
   open: { tr: "açık", en: "open", tone: "text-success bg-success/10" },
@@ -16,6 +17,8 @@ const JOB_STATUS: Record<string, { tr: string; en: string; tone: string }> = {
 
 export default function JobsPage() {
   const { t, lang } = useLang();
+  const { jobs, candidates, loading, error, live } = useWorkspace();
+  const activeJobs = jobs.filter((j) => j.status !== "closed");
 
   return (
     <div className="mx-auto max-w-[1500px] animate-fade-in space-y-6">
@@ -33,13 +36,15 @@ export default function JobsPage() {
         </button>
       </div>
 
+      <WorkspaceNotice loading={loading} error={error} />
+
       {/* Summary strip */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[
-          { label: { tr: "Açık ilanlar", en: "Open roles" }, value: String(jobs.filter((j) => j.status !== "closed").length) },
-          { label: { tr: "Toplam başvuru", en: "Total applicants" }, value: String(candidates.length * 20 + 8) },
+          { label: { tr: "Açık ilanlar", en: "Open roles" }, value: String(activeJobs.length) },
+          { label: { tr: "Toplam başvuru", en: "Total applicants" }, value: String(live ? candidates.length : candidates.length * 20 + 8) },
           { label: { tr: "Mülakatta", en: "In interview" }, value: String(jobs.filter((j) => j.status === "interviewing").length) },
-          { label: { tr: "Ort. başvuru/ilan", en: "Avg per role" }, value: "49" },
+          { label: { tr: "Ort. başvuru/ilan", en: "Avg per role" }, value: live ? (activeJobs.length ? (candidates.length / activeJobs.length).toFixed(1) : "0") : "49" },
         ].map((s) => (
           <div key={t(s.label)} className="rounded-2xl border border-border bg-card p-4 shadow-soft">
             <p className="text-[12.5px] font-medium text-muted-foreground">{t(s.label)}</p>
@@ -52,7 +57,7 @@ export default function JobsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {jobs.map((j) => {
           const st = JOB_STATUS[j.status];
-          const applicants = applicantsFor(j.id);
+          const applicants = applicantCount(candidates, j.id);
           const top = candidates.filter((c) => c.jobId === j.id).sort((a, b) => b.score - a.score).slice(0, 4);
           return (
             <div key={j.id} className="rounded-2xl border border-border bg-card p-5 shadow-soft transition-shadow hover:shadow-pop">
