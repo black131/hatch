@@ -63,7 +63,7 @@ export interface Integration {
   envVars: string[];
   required: boolean;
   docsUrl: string;
-  purpose: string;
+  purpose: L;
 }
 
 export interface AppConfig {
@@ -187,7 +187,7 @@ export const appConfig: AppConfig = {
       envVars: ["ANTHROPIC_API_KEY"],
       required: false,
       docsUrl: "https://console.anthropic.com/settings/keys",
-      purpose: "LLM that reads each resume against the role and produces the AI match score. Without it, scores are demo data.",
+      purpose: { tr: "Her özgeçmişi ilana göre okuyup AI uyum skorunu üretir. Bağlı değilken skorlar örnek veridir.", en: "Reads each resume against the role and produces the AI match score. Without it, scores are demo data." },
     },
     {
       key: "affinda",
@@ -195,7 +195,7 @@ export const appConfig: AppConfig = {
       envVars: ["AFFINDA_API_KEY"],
       required: false,
       docsUrl: "https://www.affinda.com/resume-parser",
-      purpose: "Parses uploaded PDF/DOCX resumes into structured candidate fields. Without it, candidates come from demo data.",
+      purpose: { tr: "Yüklenen PDF/DOCX özgeçmişleri aday alanlarına dönüştürür. Bağlı değilken adaylar elle eklenir.", en: "Parses uploaded PDF/DOCX resumes into candidate fields. Without it, candidates are added manually." },
     },
     {
       key: "google_calendar",
@@ -203,7 +203,7 @@ export const appConfig: AppConfig = {
       envVars: ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"],
       required: false,
       docsUrl: "https://console.cloud.google.com/apis/credentials",
-      purpose: "Schedules interviews and sends invites from your calendar. Without it, scheduling is a demo flow.",
+      purpose: { tr: "Mülakatları takviminizden planlar ve davet gönderir. Bağlı değilken mülakat planlama kapalıdır.", en: "Schedules interviews and sends invites from your calendar. Without it, scheduling is off." },
     },
     {
       key: "supabase",
@@ -211,7 +211,7 @@ export const appConfig: AppConfig = {
       envVars: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"],
       required: false,
       docsUrl: "https://supabase.com/dashboard/project/_/settings/api",
-      purpose: "Database & auth for candidates, jobs and your team. Without it, the app runs in demo mode.",
+      purpose: { tr: "Adaylar, ilanlar ve giriş sistemi için veritabanı. Bağlı değilken uygulama demo modunda çalışır.", en: "Database and sign-in for candidates, roles and your team. Without it, the app runs in demo mode." },
     },
   ],
 };

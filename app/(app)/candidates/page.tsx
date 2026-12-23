@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Search, Plus, SlidersHorizontal } from "lucide-react";
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Search, Plus, X } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreBadge } from "@/components/app/score";
 import { CandidateDrawer } from "@/components/app/candidate-drawer";
@@ -12,8 +14,19 @@ import { useWorkspace } from "@/lib/data/workspace";
 import { STAGES, STAGE_META, SOURCE_META, type Stage } from "@/lib/demo/data";
 
 export default function CandidatesPage() {
+  return (
+    <Suspense>
+      <CandidatesView />
+    </Suspense>
+  );
+}
+
+function CandidatesView() {
   const { t, lang } = useLang();
-  const { candidates: rows, loading, error, setStage } = useWorkspace();
+  const { candidates: allRows, jobs, loading, error, setStage, openDialog } = useWorkspace();
+  const jobFilter = useSearchParams().get("job");
+  const filterJob = jobFilter ? jobs.find((j) => j.id === jobFilter) : undefined;
+  const rows = filterJob ? allRows.filter((c) => c.jobId === filterJob.id) : allRows;
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<Stage | "all">("all");
@@ -39,13 +52,28 @@ export default function CandidatesPage() {
                 {lang === "tr" ? "AI uyum skoruna göre sıralanmış tüm adaylar." : "Every candidate, ranked by AI match score."}
               </p>
             </div>
-            <button className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90">
+            <button
+              onClick={() => openDialog("candidate")}
+              className="ml-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+            >
               <Plus className="h-4 w-4" />
               {lang === "tr" ? "Aday ekle" : "Add candidate"}
             </button>
           </div>
 
           <WorkspaceNotice loading={loading} error={error} />
+
+          {filterJob && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">{lang === "tr" ? "İlan:" : "Role:"}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/[0.06] px-3 py-1 font-medium text-primary">
+                {filterJob.title}
+                <Link href="/candidates" aria-label={lang === "tr" ? "Filtreyi kaldır" : "Clear filter"} className="rounded-full hover:bg-primary/10">
+                  <X className="h-3.5 w-3.5" />
+                </Link>
+              </span>
+            </div>
+          )}
 
           {/* Stage filter chips */}
           <div className="flex flex-wrap items-center gap-2">
@@ -91,10 +119,6 @@ export default function CandidatesPage() {
                   className="w-44 bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none sm:w-64"
                 />
               </div>
-              <button className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
-                {lang === "tr" ? "Görünüm" : "Customize"}
-              </button>
             </div>
 
             <div className="overflow-x-auto">

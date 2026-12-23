@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Plus, Users, MapPin, Briefcase, ArrowUpRight } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreBadge } from "@/components/app/score";
@@ -7,6 +8,7 @@ import { WorkspaceNotice } from "@/components/app/workspace-notice";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
 import { useWorkspace, applicantCount } from "@/lib/data/workspace";
+import type { Job } from "@/lib/demo/data";
 
 const JOB_STATUS: Record<string, { tr: string; en: string; tone: string }> = {
   open: { tr: "açık", en: "open", tone: "text-success bg-success/10" },
@@ -17,7 +19,7 @@ const JOB_STATUS: Record<string, { tr: string; en: string; tone: string }> = {
 
 export default function JobsPage() {
   const { t, lang } = useLang();
-  const { jobs, candidates, loading, error, live } = useWorkspace();
+  const { jobs, candidates, loading, error, live, setJobStatus, openDialog } = useWorkspace();
   const activeJobs = jobs.filter((j) => j.status !== "closed");
 
   return (
@@ -30,7 +32,10 @@ export default function JobsPage() {
             {lang === "tr" ? "Açık roller, başvuru sayıları ve durumları." : "Open roles, applicant counts and status."}
           </p>
         </div>
-        <button className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90">
+        <button
+          onClick={() => openDialog("job")}
+          className="ml-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+        >
           <Plus className="h-4 w-4" />
           {lang === "tr" ? "İlan aç" : "Post a role"}
         </button>
@@ -68,9 +73,18 @@ export default function JobsPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="font-display text-[16px] font-semibold tracking-tight">{j.title}</h3>
-                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize", st.tone)}>
-                      {lang === "tr" ? st.tr : st.en}
-                    </span>
+                    <select
+                      value={j.status}
+                      onChange={(e) => setJobStatus(j.id, e.target.value as Job["status"])}
+                      aria-label={lang === "tr" ? "İlan durumu" : "Role status"}
+                      className={cn("shrink-0 cursor-pointer rounded-full border-0 px-2 py-0.5 text-[11px] font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", st.tone)}
+                    >
+                      {Object.entries(JOB_STATUS).map(([key, s]) => (
+                        <option key={key} value={key}>
+                          {lang === "tr" ? s.tr : s.en}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span>{t(j.dept)}</span>
@@ -106,10 +120,10 @@ export default function JobsPage() {
                 </div>
               )}
 
-              <button className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">
-                {lang === "tr" ? "Pipeline'ı aç" : "Open pipeline"}
+              <Link href={`/candidates?job=${j.id}`} className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+                {lang === "tr" ? "Adayları gör" : "View candidates"}
                 <ArrowUpRight className="h-3.5 w-3.5" />
-              </button>
+              </Link>
             </div>
           );
         })}

@@ -4,7 +4,6 @@ import { CheckCircle2, CircleDashed } from "lucide-react";
 import appConfig from "@/app.config";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
 import { useLang } from "@/components/i18n/language-provider";
@@ -53,7 +52,7 @@ export function SettingsClient({ connected }: { connected: Record<string, boolea
                   <p className="font-medium">{it.name}</p>
                   {it.required && <Badge tone="warning">{ui.required}</Badge>}
                 </div>
-                <p className="truncate text-sm text-muted-foreground">{it.purpose}</p>
+                <p className="text-sm text-muted-foreground">{t(it.purpose)}</p>
               </div>
               {connected[it.key] ? (
                 <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
@@ -68,10 +67,6 @@ export function SettingsClient({ connected }: { connected: Record<string, boolea
           ))}
         </CardContent>
       </Card>
-
-      <div className="flex justify-end">
-        <Button>{ui.saveChanges}</Button>
-      </div>
     </div>
   );
 }

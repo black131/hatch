@@ -7,8 +7,6 @@ import {
   ArrowDownRight,
   ChevronRight,
   Search,
-  Filter,
-  ArrowUpDown,
   Sparkles,
   Plus,
   Briefcase,
@@ -49,13 +47,14 @@ export default function DashboardPage() {
   const { t, lang } = useLang();
 
   // Single source of truth for candidate state — moving cards updates it (and Supabase when live).
-  const { candidates: rows, jobs, loading, error, live, setStage } = useWorkspace();
+  const { candidates: rows, jobs, loading, error, live, setStage, openDialog } = useWorkspace();
   const [picked, setPicked] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [query, setQuery] = useState("");
 
   // Until the user picks someone, spotlight the top-scored candidate.
-  const selected = picked ?? [...rows].sort((a, b) => b.score - a.score)[0]?.id ?? null;
+  const pickedExists = picked !== null && rows.some((r) => r.id === picked);
+  const selected = pickedExists ? picked : ([...rows].sort((a, b) => b.score - a.score)[0]?.id ?? null);
   const setSelected = setPicked;
   const selectedCandidate = rows.find((c) => c.id === selected) ?? null;
 
@@ -114,11 +113,10 @@ export default function DashboardPage() {
               </p>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <button className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-[13px] font-medium text-foreground shadow-pill transition-colors hover:bg-muted">
-                <Sparkles className="h-4 w-4 text-primary" />
-                {lang === "tr" ? "Toplu ele" : "Bulk screen"}
-              </button>
-              <button className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90">
+              <button
+                onClick={() => openDialog("candidate")}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+              >
                 <Plus className="h-4 w-4" />
                 {lang === "tr" ? "Aday ekle" : "Add candidate"}
               </button>
@@ -211,8 +209,8 @@ export default function DashboardPage() {
                               </div>
                               <ScoreBadge score={c.score} />
                             </div>
-                            {/* move controls (drag-feel) */}
-                            <div className="mt-2 flex items-center justify-between opacity-0 transition-opacity group-hover:opacity-100">
+                            {/* move controls (drag-feel) — always visible on touch screens */}
+                            <div className="mt-2 flex items-center justify-between transition-opacity md:opacity-0 md:group-hover:opacity-100">
                               <button
                                 onClick={(e) => { e.stopPropagation(); moveBack(c.id); }}
                                 disabled={i === 0}
@@ -254,14 +252,6 @@ export default function DashboardPage() {
                     className="w-32 bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none sm:w-44"
                   />
                 </div>
-                <button className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted">
-                  <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-                  {lang === "tr" ? "Filtre" : "Filter"}
-                </button>
-                <button className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted">
-                  <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
-                  {lang === "tr" ? "Skora göre" : "By score"}
-                </button>
               </div>
             </div>
 
