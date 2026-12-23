@@ -95,8 +95,8 @@ export const candidates: Candidate[] = [
     location: "Ankara",
     experience: "8 yıl",
     summary: {
-      tr: "5 yıllık B2B satış deneyimi olan aday, sanayi müşterilerine yönelik bayi ağını yönetmiş; Excel ve CRM ile haftalık raporluyor.",
-      en: "Candidate with 5 years of B2B sales who managed a dealer network serving industrial customers and reports weekly with Excel and a CRM.",
+      tr: "8 yıllık B2B satış deneyimi olan aday, sanayi müşterilerine yönelik bayi ağını yönetmiş; Excel ve CRM ile haftalık raporluyor.",
+      en: "Candidate with 8 years of B2B sales who managed a dealer network serving industrial customers and reports weekly with Excel and a CRM.",
     },
     skills: [
       { label: { tr: "Satış deneyimi", en: "Sales experience" }, value: 96 },
@@ -170,8 +170,8 @@ export const candidates: Candidate[] = [
     location: "Bursa",
     experience: "5 yıl",
     summary: {
-      tr: "Organize sanayi bölgesinde 6 yıl depo ve sevkiyat yönetmiş; forklift belgeli ve stok sayımında titiz.",
-      en: "Ran warehouse and dispatch for 6 years in an industrial zone; forklift certified and thorough with stock counts.",
+      tr: "Organize sanayi bölgesinde 5 yıl depo ve sevkiyat yönetmiş; forklift belgeli ve stok sayımında titiz.",
+      en: "Ran warehouse and dispatch for 5 years in an industrial zone; forklift certified and thorough with stock counts.",
     },
     skills: [
       { label: { tr: "Depo yönetimi", en: "Warehouse management" }, value: 88 },
