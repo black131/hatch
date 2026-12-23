@@ -562,7 +562,7 @@ export default function LandingPage() {
     testimonialsTitle: { tr: "İşe alım ekipleri İk-Mete'yi seviyor", en: "Talent teams love İk-Mete" } as L,
     testimonialsSub: { tr: "Daha hızlı, daha iyi işe alan ekiplerden.", en: "From teams hiring faster and better." } as L,
     pricingTitle: { tr: "Basit, ekibinle büyüyen fiyatlandırma", en: "Simple pricing that grows with you" } as L,
-    pricingSub: { tr: "Ücretsiz başla. İlk işe alımını yap, sonra yükselt.", en: "Start free. Make your first hire, then upgrade." } as L,
+    pricingSub: { tr: "Ücretsiz başlayın, ihtiyaç duydukça yükseltin. Sürpriz ücret yok.", en: "Start free and upgrade when you need to. No surprise fees." } as L,
     popular: { tr: "En popüler", en: "Most popular" } as L,
     faqTitle: { tr: "Sıkça sorulanlar", en: "Frequently asked" } as L,
     faqSub: { tr: "Cevabını bulamadın mı? Ekibimize yaz.", en: "Can't find an answer? Reach our team." } as L,
@@ -1009,7 +1009,7 @@ export default function LandingPage() {
                 )}
                 <h3 className="font-semibold tracking-tight">{tier.name}</h3>
                 <div className="mt-2 flex items-baseline gap-1">
-                  <span className="font-display text-4xl font-extrabold tracking-tight">{tier.price}</span>
+                  <span className="font-display text-4xl font-extrabold tracking-tight">{typeof tier.price === "string" ? tier.price : t(tier.price)}</span>
                   {tier.period && <span className="text-sm text-muted-foreground">{t(tier.period)}</span>}
                 </div>
                 <p className="mt-1.5 text-sm text-muted-foreground">{t(tier.tagline)}</p>
@@ -1039,8 +1039,8 @@ export default function LandingPage() {
           </div>
           <p className="mt-8 text-center text-xs text-muted-foreground">
             {lang === "tr"
-              ? "Tüm planlar anahtarsız demo modda denenebilir. İptal kolay, gizli ücret yok."
-              : "Every plan is try-able in keyless demo mode. Easy to cancel, no hidden fees."}
+              ? "Fiyatlara KDV dahil değildir. Kredi kartı gerekmez, istediğiniz zaman iptal edebilirsiniz."
+              : "Prices exclude VAT. No credit card required, cancel any time."}
           </p>
         </div>
       </section>
