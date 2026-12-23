@@ -12,32 +12,35 @@ export function FunnelChart({
   data: { label: string; value: number; color: string; pct?: string }[];
   height?: number;
 }) {
-  const w = 360;
+  // Label on the left, proportional bar in the middle, count and share of the
+  // first stage on the right, so nothing is ever drawn on top of a bar that is
+  // too narrow to hold it (the old centered layout lost text on small stages).
   const max = Math.max(...data.map((d) => d.value)) || 1;
-  const rowH = height / data.length;
-  const barH = rowH * 0.56;
-  const minW = 0.16; // floor so the last stage is still visible
-
+  const first = data[0]?.value || 0;
   return (
-    <svg viewBox={`0 0 ${w} ${height}`} style={{ width: "100%", height }} preserveAspectRatio="xMidYMid meet">
+    <ul className="flex flex-col justify-between gap-2" style={{ minHeight: height }}>
       {data.map((d, i) => {
-        const frac = Math.max(minW, d.value / max);
-        const bw = frac * (w - 40);
-        const x = (w - bw) / 2;
-        const y = i * rowH + (rowH - barH) / 2;
+        const prev = i > 0 ? data[i - 1].value : 0;
+        const share = first > 0 ? Math.round((d.value / first) * 100) : 0;
+        const step = i > 0 && prev > 0 ? Math.round((d.value / prev) * 100) : null;
         return (
-          <g key={d.label}>
-            <rect x={x} y={y} width={bw} height={barH} rx={6} fill={d.color} opacity={0.9} />
-            <text x={w / 2} y={y + barH / 2 - 2} textAnchor="middle" dominantBaseline="middle" fontSize="11" fontWeight={600} fill="#fff" fontFamily="var(--font-sans)">
-              {d.label}
-            </text>
-            <text x={w / 2} y={y + barH / 2 + 11} textAnchor="middle" dominantBaseline="middle" fontSize="10" fill="#fff" fillOpacity={0.85} fontFamily="var(--font-mono)">
-              {d.value}{d.pct ? ` · ${d.pct}` : ""}
-            </text>
-          </g>
+          <li key={d.label} className="grid grid-cols-[84px_1fr_auto] items-center gap-3">
+            <span className="truncate text-[13px] font-medium">{d.label}</span>
+            <span className="relative h-7 overflow-hidden rounded-md bg-muted/70">
+              <span
+                className="absolute inset-y-0 left-0 rounded-md"
+                style={{ width: `${d.value > 0 ? Math.max(3, (d.value / max) * 100) : 0}%`, background: d.color, opacity: 0.9 }}
+              />
+            </span>
+            <span className="flex w-[96px] items-baseline justify-end gap-1.5 tabular-nums">
+              <span className="text-sm font-semibold">{d.value}</span>
+              <span className="text-[11px] text-muted-foreground">{i === 0 ? "100%" : `${share}%`}</span>
+              {step !== null && <span className="text-[10px] text-muted-foreground/70">↓{step}%</span>}
+            </span>
+          </li>
         );
       })}
-    </svg>
+    </ul>
   );
 }
 

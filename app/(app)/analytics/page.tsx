@@ -123,7 +123,7 @@ export default function AnalyticsPage() {
 
         <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
           <h2 className="font-display text-[15px] font-semibold tracking-tight">{tr ? "Aşama dönüşümü" : "Stage conversion"}</h2>
-          <p className="text-xs text-muted-foreground">{tr ? "Her aşamaya ulaşan aday sayısı" : "Candidates who reached each stage"}</p>
+          <p className="text-xs text-muted-foreground">{tr ? "Her aşamaya ulaşan aday sayısı · % ilk aşamaya göre, ↓ önceki aşamadan dönüşüm" : "Candidates who reached each stage · % of first stage, ↓ conversion from previous stage"}</p>
           <div className="mt-3">
             <FunnelChart
               height={200}
