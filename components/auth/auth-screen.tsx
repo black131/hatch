@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
@@ -10,13 +10,14 @@ import { Logo } from "@/components/ui/logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { LanguageToggle } from "@/components/ui/language-toggle";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
 /**
  * Login / signup. With Supabase keys in .env.local this does real email +
- * password auth; without them it falls back to the DEMO BYPASS (submitting
- * just drops you into the live demo dashboard).
+ * password auth, plus "Continue with Google" once that provider is enabled in
+ * Supabase; without keys it falls back to the DEMO BYPASS (submitting just
+ * drops you into the live demo dashboard).
  */
 export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
   const { ui, t, lang } = useLang();
@@ -24,9 +25,43 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
-    searchParams.get("error") === "confirm" ? ui.authConfirmFailed : null,
+    searchParams.get("error") === "confirm" ? ui.authConfirmFailed : searchParams.get("error") === "oauth" ? ui.authOAuthFailed : null,
   );
   const [notice, setNotice] = useState<string | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+
+  const next = searchParams.get("next");
+  const target = next?.startsWith("/") ? next : "/dashboard";
+  const callbackUrl = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`;
+
+  // Only offer Google when it's switched on in Supabase (Auth → Providers).
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (!cancelled && s?.external?.google) setGoogleEnabled(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function signInWithGoogle() {
+    setError(null);
+    setNotice(null);
+    setLoading(true);
+    const { error } = await createClient().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: callbackUrl() },
+    });
+    if (error) {
+      setError(error.message || ui.authGeneric);
+      setLoading(false);
+    }
+  }
 
   function enter(e?: React.FormEvent) {
     e?.preventDefault();
@@ -45,8 +80,6 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     const supabase = createClient();
-    const next = searchParams.get("next");
-    const target = next?.startsWith("/") ? next : "/dashboard";
 
     if (isLogin) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -65,7 +98,7 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
       password,
       options: {
         data: { full_name: String(form.get("name") ?? "").trim() },
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`,
+        emailRedirectTo: callbackUrl(),
       },
     });
     setLoading(false);
@@ -152,6 +185,20 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
               <GithubGlyph /> GitHub
             </Button>
           </div>
+
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            {ui.orContinueWith} {ui.email.toLowerCase()}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          </>
+          )}
+
+          {isSupabaseConfigured && googleEnabled && (
+          <>
+          <Button variant="outline" onClick={signInWithGoogle} disabled={loading} className="w-full gap-2">
+            <GoogleGlyph /> {ui.continueWithGoogle}
+          </Button>
 
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="h-px flex-1 bg-border" />
