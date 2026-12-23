@@ -1,0 +1,114 @@
+"use client";
+
+import { Plus, Users, MapPin, Briefcase, ArrowUpRight } from "lucide-react";
+import { Avatar } from "@/components/app/avatar";
+import { ScoreBadge } from "@/components/app/score";
+import { useLang } from "@/components/i18n/language-provider";
+import { cn, formatDate } from "@/lib/utils";
+import { jobs, candidates, applicantsFor } from "@/lib/demo/data";
+
+const JOB_STATUS: Record<string, { tr: string; en: string; tone: string }> = {
+  open: { tr: "açık", en: "open", tone: "text-success bg-success/10" },
+  interviewing: { tr: "mülakatta", en: "interviewing", tone: "text-info bg-info/10" },
+  paused: { tr: "duraklatıldı", en: "paused", tone: "text-warning-foreground bg-warning/15" },
+  closed: { tr: "kapalı", en: "closed", tone: "text-muted-foreground bg-muted" },
+};
+
+export default function JobsPage() {
+  const { t, lang } = useLang();
+
+  return (
+    <div className="mx-auto max-w-[1500px] animate-fade-in space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{lang === "tr" ? "İlanlar" : "Jobs"}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {lang === "tr" ? "Açık roller, başvuru sayıları ve durumları." : "Open roles, applicant counts and status."}
+          </p>
+        </div>
+        <button className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90">
+          <Plus className="h-4 w-4" />
+          {lang === "tr" ? "İlan aç" : "Post a role"}
+        </button>
+      </div>
+
+      {/* Summary strip */}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {[
+          { label: { tr: "Açık ilanlar", en: "Open roles" }, value: String(jobs.filter((j) => j.status !== "closed").length) },
+          { label: { tr: "Toplam başvuru", en: "Total applicants" }, value: String(candidates.length * 20 + 8) },
+          { label: { tr: "Mülakatta", en: "In interview" }, value: String(jobs.filter((j) => j.status === "interviewing").length) },
+          { label: { tr: "Ort. başvuru/ilan", en: "Avg per role" }, value: "49" },
+        ].map((s) => (
+          <div key={t(s.label)} className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+            <p className="text-[12.5px] font-medium text-muted-foreground">{t(s.label)}</p>
+            <p className="mt-2 tnum text-2xl font-bold leading-none">{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Job cards */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {jobs.map((j) => {
+          const st = JOB_STATUS[j.status];
+          const applicants = applicantsFor(j.id);
+          const top = candidates.filter((c) => c.jobId === j.id).sort((a, b) => b.score - a.score).slice(0, 4);
+          return (
+            <div key={j.id} className="rounded-2xl border border-border bg-card p-5 shadow-soft transition-shadow hover:shadow-pop">
+              <div className="flex items-start gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <Briefcase className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-display text-[16px] font-semibold tracking-tight">{j.title}</h3>
+                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize", st.tone)}>
+                      {lang === "tr" ? st.tr : st.en}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>{t(j.dept)}</span>
+                    <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> {t(j.location)}</span>
+                    <span>{t(j.type)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-3 py-2.5">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium">
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                  <span className="tnum">{applicants}</span> {lang === "tr" ? "başvuru" : "applicants"}
+                </span>
+                <span className="text-[11.5px] text-muted-foreground">
+                  {lang === "tr" ? "Açıldı" : "Opened"} {formatDate(j.openedAt, { day: "2-digit", month: "short" })}
+                </span>
+              </div>
+
+              {/* Top matches for this role */}
+              {top.length > 0 && (
+                <div className="mt-3">
+                  <p className="label-mono mb-2 text-muted-foreground">{lang === "tr" ? "En iyi eşleşmeler" : "Top matches"}</p>
+                  <div className="space-y-1.5">
+                    {top.map((c) => (
+                      <div key={c.id} className="flex items-center gap-2.5">
+                        <Avatar name={c.name} size={26} />
+                        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{c.name}</span>
+                        <ScoreBadge score={c.score} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <button className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+                {lang === "tr" ? "Pipeline'ı aç" : "Open pipeline"}
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
