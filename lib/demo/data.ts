@@ -95,13 +95,13 @@ export const candidates: Candidate[] = [
     location: "Ankara",
     experience: "8 yıl",
     summary: {
-      tr: "8 yıllık deneyimli, React/TypeScript ve tasarım sistemlerinde güçlü; iki SaaS ürününü sıfırdan ölçeklendirmiş.",
-      en: "8-year veteran strong in React/TypeScript and design systems; scaled two SaaS products from zero.",
+      tr: "5 yıllık B2B satış deneyimi olan aday, sanayi müşterilerine yönelik bayi ağını yönetmiş; Excel ve CRM ile haftalık raporluyor.",
+      en: "Candidate with 5 years of B2B sales who managed a dealer network serving industrial customers and reports weekly with Excel and a CRM.",
     },
     skills: [
-      { label: { tr: "React / TS", en: "React / TS" }, value: 96 },
-      { label: { tr: "Sistem tasarımı", en: "System design" }, value: 90 },
-      { label: { tr: "Liderlik", en: "Leadership" }, value: 88 },
+      { label: { tr: "Satış deneyimi", en: "Sales experience" }, value: 96 },
+      { label: { tr: "Müşteri ilişkileri", en: "Customer relations" }, value: 90 },
+      { label: { tr: "Raporlama", en: "Reporting" }, value: 88 },
       { label: { tr: "İletişim", en: "Communication" }, value: 95 },
     ],
     notes: [
@@ -121,13 +121,13 @@ export const candidates: Candidate[] = [
     location: "İstanbul",
     experience: "6 yıl",
     summary: {
-      tr: "Performans optimizasyonu odaklı, büyük ölçekli e-ticaret frontend'leri kurmuş bir mühendis.",
-      en: "Performance-focused engineer who has built large-scale e-commerce frontends.",
+      tr: "Perakende ve toptan satışta büyük hesap yönetmiş, hedef odaklı çalışan satış uzmanı.",
+      en: "Sales specialist who managed key accounts in retail and wholesale and works target-driven.",
     },
     skills: [
-      { label: { tr: "React / TS", en: "React / TS" }, value: 90 },
-      { label: { tr: "Performans", en: "Performance" }, value: 92 },
-      { label: { tr: "Sistem tasarımı", en: "System design" }, value: 80 },
+      { label: { tr: "Satış deneyimi", en: "Sales experience" }, value: 90 },
+      { label: { tr: "Müşteri ilişkileri", en: "Customer relations" }, value: 92 },
+      { label: { tr: "Raporlama", en: "Reporting" }, value: 80 },
       { label: { tr: "İletişim", en: "Communication" }, value: 84 },
     ],
   },
@@ -144,17 +144,17 @@ export const candidates: Candidate[] = [
     location: "İzmir",
     experience: "7 yıl",
     summary: {
-      tr: "Uçtan uca ürün tasarımcısı; B2B SaaS akışlarını ve bir tasarım sistemini tek başına yürütmüş.",
-      en: "End-to-end product designer who owned B2B SaaS flows and a design system solo.",
+      tr: "Genel muhasebe, KDV ve mizan hazırlama deneyimi olan, e-defter ve e-fatura süreçlerine hâkim muhasebeci.",
+      en: "Accountant experienced in general ledger, VAT and trial balance, comfortable with e-ledger and e-invoice.",
     },
     skills: [
-      { label: { tr: "UX akışları", en: "UX flows" }, value: 94 },
-      { label: { tr: "Görsel tasarım", en: "Visual design" }, value: 89 },
-      { label: { tr: "Araştırma", en: "Research" }, value: 86 },
-      { label: { tr: "Prototipleme", en: "Prototyping" }, value: 92 },
+      { label: { tr: "Muhasebe bilgisi", en: "Accounting knowledge" }, value: 94 },
+      { label: { tr: "Mevzuat", en: "Regulations" }, value: 89 },
+      { label: { tr: "Excel", en: "Excel" }, value: 86 },
+      { label: { tr: "Dikkat ve düzen", en: "Accuracy" }, value: 92 },
     ],
     notes: [
-      { who: "Sam Lee", at: "2026-06-12T10:30:00Z", text: { tr: "Portfolyo olağanüstü. Teklif hazırlanıyor.", en: "Portfolio is outstanding. Drafting the offer." } },
+      { who: "Metehan Tırpan", at: "2026-06-12T10:30:00Z", text: { tr: "Portfolyo olağanüstü. Teklif hazırlanıyor.", en: "Portfolio is outstanding. Drafting the offer." } },
     ],
   },
   {
@@ -170,14 +170,14 @@ export const candidates: Candidate[] = [
     location: "Bursa",
     experience: "5 yıl",
     summary: {
-      tr: "Go ve PostgreSQL ile yüksek-trafikli API'ler kurmuş; olay-güdümlü mimaride deneyimli.",
-      en: "Built high-traffic APIs in Go and PostgreSQL; experienced with event-driven architecture.",
+      tr: "Organize sanayi bölgesinde 6 yıl depo ve sevkiyat yönetmiş; forklift belgeli ve stok sayımında titiz.",
+      en: "Ran warehouse and dispatch for 6 years in an industrial zone; forklift certified and thorough with stock counts.",
     },
     skills: [
-      { label: { tr: "Go / Node", en: "Go / Node" }, value: 88 },
-      { label: { tr: "Veritabanları", en: "Databases" }, value: 85 },
-      { label: { tr: "Mimari", en: "Architecture" }, value: 78 },
-      { label: { tr: "İletişim", en: "Communication" }, value: 76 },
+      { label: { tr: "Depo yönetimi", en: "Warehouse management" }, value: 88 },
+      { label: { tr: "Stok takibi", en: "Stock control" }, value: 85 },
+      { label: { tr: "Ekip yönetimi", en: "Team management" }, value: 78 },
+      { label: { tr: "İş sağlığı ve güvenliği", en: "Health and safety" }, value: 76 },
     ],
   },
   {
@@ -193,14 +193,14 @@ export const candidates: Candidate[] = [
     location: "Ankara",
     experience: "4 yıl",
     summary: {
-      tr: "Mobil-öncelikli tasarımda güçlü; ajans geçmişiyle çok sayıda marka projesi teslim etmiş.",
-      en: "Strong in mobile-first design; agency background with many brand projects shipped.",
+      tr: "Ön muhasebe ve cari hesap takibinde deneyimli; Excel makroları ve raporlamada güçlü.",
+      en: "Experienced in bookkeeping and accounts follow-up; strong with Excel macros and reporting.",
     },
     skills: [
-      { label: { tr: "UX akışları", en: "UX flows" }, value: 82 },
-      { label: { tr: "Görsel tasarım", en: "Visual design" }, value: 88 },
-      { label: { tr: "Araştırma", en: "Research" }, value: 70 },
-      { label: { tr: "Prototipleme", en: "Prototyping" }, value: 80 },
+      { label: { tr: "Muhasebe bilgisi", en: "Accounting knowledge" }, value: 82 },
+      { label: { tr: "Mevzuat", en: "Regulations" }, value: 88 },
+      { label: { tr: "Excel", en: "Excel" }, value: 70 },
+      { label: { tr: "Dikkat ve düzen", en: "Accuracy" }, value: 80 },
     ],
   },
   {
@@ -216,13 +216,13 @@ export const candidates: Candidate[] = [
     location: "Eskişehir",
     experience: "4 yıl",
     summary: {
-      tr: "Vue ve React deneyimi; startup ortamında hızlı iterasyon geçmişi var, sistem tasarımı gelişmeye açık.",
-      en: "Vue and React experience; fast-iteration startup background, system design still developing.",
+      tr: "Saha satışında 4 yıl çalışmış, yeni bayi kazanımında başarılı, Ankara ve çevresini iyi tanıyor.",
+      en: "4 years in field sales, successful at winning new dealers, knows Ankara and the surrounding region well.",
     },
     skills: [
-      { label: { tr: "React / TS", en: "React / TS" }, value: 74 },
-      { label: { tr: "Performans", en: "Performance" }, value: 68 },
-      { label: { tr: "Sistem tasarımı", en: "System design" }, value: 62 },
+      { label: { tr: "Satış deneyimi", en: "Sales experience" }, value: 74 },
+      { label: { tr: "Müşteri ilişkileri", en: "Customer relations" }, value: 68 },
+      { label: { tr: "Raporlama", en: "Reporting" }, value: 62 },
       { label: { tr: "İletişim", en: "Communication" }, value: 80 },
     ],
   },
@@ -239,14 +239,14 @@ export const candidates: Candidate[] = [
     location: "Kocaeli",
     experience: "6 yıl",
     summary: {
-      tr: "Dağıtık sistemler ve Kubernetes'te derin; ödeme altyapısı ölçeklendirme tecrübesi var.",
-      en: "Deep in distributed systems and Kubernetes; scaled payment infrastructure.",
+      tr: "Lojistik ve depo operasyonlarında barkodlu stok sistemleriyle çalışmış, ekip koordinasyonunda güçlü.",
+      en: "Worked with barcode stock systems in logistics and warehouse operations; strong at coordinating teams.",
     },
     skills: [
-      { label: { tr: "Go / Node", en: "Go / Node" }, value: 90 },
-      { label: { tr: "Veritabanları", en: "Databases" }, value: 88 },
-      { label: { tr: "Mimari", en: "Architecture" }, value: 84 },
-      { label: { tr: "İletişim", en: "Communication" }, value: 82 },
+      { label: { tr: "Depo yönetimi", en: "Warehouse management" }, value: 90 },
+      { label: { tr: "Stok takibi", en: "Stock control" }, value: 88 },
+      { label: { tr: "Ekip yönetimi", en: "Team management" }, value: 84 },
+      { label: { tr: "İş sağlığı ve güvenliği", en: "Health and safety" }, value: 82 },
     ],
   },
   {
@@ -262,13 +262,13 @@ export const candidates: Candidate[] = [
     location: "Konya",
     experience: "9 yıl",
     summary: {
-      tr: "Tasarım sistemleri ve erişilebilirlikte uzman; üç ekipte mühendislik kültürü kurmuş.",
-      en: "Expert in design systems and accessibility; built engineering culture across three teams.",
+      tr: "9 yıllık satış ve bölge müdürlüğü deneyimi; ekip kurmuş ve ciro hedeflerini üst üste aşmış.",
+      en: "9 years in sales and regional management; built teams and beat revenue targets repeatedly.",
     },
     skills: [
-      { label: { tr: "React / TS", en: "React / TS" }, value: 95 },
-      { label: { tr: "Sistem tasarımı", en: "System design" }, value: 91 },
-      { label: { tr: "Liderlik", en: "Leadership" }, value: 90 },
+      { label: { tr: "Satış deneyimi", en: "Sales experience" }, value: 95 },
+      { label: { tr: "Müşteri ilişkileri", en: "Customer relations" }, value: 91 },
+      { label: { tr: "Raporlama", en: "Reporting" }, value: 90 },
       { label: { tr: "İletişim", en: "Communication" }, value: 92 },
     ],
   },
@@ -285,14 +285,14 @@ export const candidates: Candidate[] = [
     location: "Antalya",
     experience: "5 yıl",
     summary: {
-      tr: "Ücretli edinim ve içerik büyümesinde güçlü; bir SaaS'ın MQL'lerini iki katına çıkarmış.",
-      en: "Strong in paid acquisition and content growth; doubled a SaaS's MQLs.",
+      tr: "Sosyal medya ve içerik yönetiminde 5 yıl; reklam bütçesi yönetmiş, kampanya sonuçlarını raporluyor.",
+      en: "5 years in social media and content; managed ad budgets and reports on campaign results.",
     },
     skills: [
-      { label: { tr: "Edinim", en: "Acquisition" }, value: 84 },
-      { label: { tr: "Analitik", en: "Analytics" }, value: 80 },
-      { label: { tr: "İçerik", en: "Content" }, value: 78 },
-      { label: { tr: "İletişim", en: "Communication" }, value: 74 },
+      { label: { tr: "Dijital pazarlama", en: "Digital marketing" }, value: 84 },
+      { label: { tr: "İçerik üretimi", en: "Content" }, value: 80 },
+      { label: { tr: "Analiz", en: "Analytics" }, value: 78 },
+      { label: { tr: "Yaratıcılık", en: "Creativity" }, value: 74 },
     ],
   },
   {
@@ -308,14 +308,14 @@ export const candidates: Candidate[] = [
     location: "Gaziantep",
     experience: "7 yıl",
     summary: {
-      tr: "Node ve Python ile veri-yoğun servisler kurmuş; gözlemlenebilirlik ve test kültürüne önem verir.",
-      en: "Built data-heavy services in Node and Python; values observability and a strong test culture.",
+      tr: "Depo ve sevkiyat planlamada 7 yıl; ERP kullanımı ve iş sağlığı ve güvenliği eğitimleri tamam.",
+      en: "7 years in warehouse and dispatch planning; ERP user with completed health and safety training.",
     },
     skills: [
-      { label: { tr: "Go / Node", en: "Go / Node" }, value: 83 },
-      { label: { tr: "Veritabanları", en: "Databases" }, value: 86 },
-      { label: { tr: "Mimari", en: "Architecture" }, value: 79 },
-      { label: { tr: "İletişim", en: "Communication" }, value: 78 },
+      { label: { tr: "Depo yönetimi", en: "Warehouse management" }, value: 83 },
+      { label: { tr: "Stok takibi", en: "Stock control" }, value: 86 },
+      { label: { tr: "Ekip yönetimi", en: "Team management" }, value: 79 },
+      { label: { tr: "İş sağlığı ve güvenliği", en: "Health and safety" }, value: 78 },
     ],
   },
   {
@@ -331,14 +331,14 @@ export const candidates: Candidate[] = [
     location: "Ankara",
     experience: "5 yıl",
     summary: {
-      tr: "Veri-bilgili tasarımcı; A/B testleriyle dönüşümü %30 artırmış akışlar tasarlamış.",
-      en: "Data-informed designer; shipped flows that lifted conversion 30% via A/B testing.",
+      tr: "Mali müşavirlik bürosunda 5 yıl; beyanname, SGK bildirgeleri ve defter tutma işlerinde deneyimli.",
+      en: "5 years at a tax advisory office; experienced in filings, social-security returns and bookkeeping.",
     },
     skills: [
-      { label: { tr: "UX akışları", en: "UX flows" }, value: 87 },
-      { label: { tr: "Görsel tasarım", en: "Visual design" }, value: 83 },
-      { label: { tr: "Araştırma", en: "Research" }, value: 88 },
-      { label: { tr: "Prototipleme", en: "Prototyping" }, value: 81 },
+      { label: { tr: "Muhasebe bilgisi", en: "Accounting knowledge" }, value: 87 },
+      { label: { tr: "Mevzuat", en: "Regulations" }, value: 83 },
+      { label: { tr: "Excel", en: "Excel" }, value: 88 },
+      { label: { tr: "Dikkat ve düzen", en: "Accuracy" }, value: 81 },
     ],
   },
   {
@@ -354,14 +354,14 @@ export const candidates: Candidate[] = [
     location: "İstanbul",
     experience: "6 yıl",
     summary: {
-      tr: "Full-funnel growth; iki B2B markasında geliri yıllık %40 büyütmüş, deney kültürü kurmuş.",
-      en: "Full-funnel growth; grew revenue 40% YoY at two B2B brands and built an experimentation culture.",
+      tr: "E-ticaret pazarlamasında 6 yıl; arama motoru ve sosyal medya reklamlarında dönüşüm artırmış.",
+      en: "6 years in e-commerce marketing; raised conversions in search and social ads.",
     },
     skills: [
-      { label: { tr: "Edinim", en: "Acquisition" }, value: 89 },
-      { label: { tr: "Analitik", en: "Analytics" }, value: 88 },
-      { label: { tr: "İçerik", en: "Content" }, value: 82 },
-      { label: { tr: "İletişim", en: "Communication" }, value: 90 },
+      { label: { tr: "Dijital pazarlama", en: "Digital marketing" }, value: 89 },
+      { label: { tr: "İçerik üretimi", en: "Content" }, value: 88 },
+      { label: { tr: "Analiz", en: "Analytics" }, value: 82 },
+      { label: { tr: "Yaratıcılık", en: "Creativity" }, value: 90 },
     ],
   },
 ];
@@ -446,11 +446,11 @@ export interface DActivity {
 }
 
 export const activity: DActivity[] = [
-  { id: "a1", who: "AI Screen", action: { tr: "puanladı:", en: "scored" }, target: "Elif Yıldız · 94", at: "2026-06-13T09:14:00Z", tone: "success" },
-  { id: "a2", who: "Sam Lee", action: { tr: "teklif hazırladı:", en: "drafted offer for" }, target: "Selin Arslan", at: "2026-06-13T08:40:00Z", tone: "info" },
+  { id: "a1", who: "Yapay zekâ", action: { tr: "puanladı:", en: "scored" }, target: "Elif Yıldız · 94", at: "2026-06-13T09:14:00Z", tone: "success" },
+  { id: "a2", who: "Metehan Tırpan", action: { tr: "teklif hazırladı:", en: "drafted offer for" }, target: "Selin Arslan", at: "2026-06-13T08:40:00Z", tone: "info" },
   { id: "a3", who: "Metehan Tırpan", action: { tr: "mülakat planladı:", en: "scheduled interview with" }, target: "Merve Aydın", at: "2026-06-12T19:20:00Z", tone: "info" },
-  { id: "a4", who: "System", action: { tr: "yeni başvuru:", en: "new application" }, target: "Ahmet Demir", at: "2026-06-13T07:22:00Z", tone: "neutral" },
-  { id: "a5", who: "Can Yılmaz", action: { tr: "teklifi kabul etti:", en: "accepted offer for" }, target: "Sr. Frontend", at: "2026-06-12T11:48:00Z", tone: "success" },
+  { id: "a4", who: "Sistem", action: { tr: "yeni başvuru:", en: "new application" }, target: "Ahmet Demir", at: "2026-06-13T07:22:00Z", tone: "neutral" },
+  { id: "a5", who: "Burak Öztürk", action: { tr: "teklifi kabul etti:", en: "accepted offer for" }, target: "Satış Uzmanı", at: "2026-06-12T11:48:00Z", tone: "success" },
 ];
 
 /* ── AI screening panel — top matches across all open roles ─────────────────── */
