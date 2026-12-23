@@ -209,6 +209,10 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? "Gemini API anahtarı geçersiz." : "The Gemini API key is invalid.";
     case "ai_rate_limited":
       return tr ? "AI şu an yoğun, biraz sonra tekrar deneyin." : "AI is busy, try again shortly.";
+    case "ai_daily_limit":
+      return tr ? "Bugünlük yapay zekâ puanlama sınırına ulaşıldı. Yarın tekrar deneyin." : "Today's AI screening limit was reached. Try again tomorrow.";
+    case "ai_cooldown":
+      return tr ? "Bu CV az önce puanlandı. Birkaç dakika sonra tekrar deneyin." : "This CV was just scored. Try again in a few minutes.";
     case "ai_refused":
       return tr ? "AI bu dosyayı değerlendiremedi." : "AI couldn't assess this file.";
     case "no_open_roles":

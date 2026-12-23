@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { mimeFor, aiContext, aiFailure, downloadResume, jsonError } from "@/lib/ai/route-helpers";
+import { AI_RESCORE_COOLDOWN_MS, mimeFor, aiContext, aiFailure, downloadResume, hasAiQuota, jsonError } from "@/lib/ai/route-helpers";
 import { screenResume } from "@/lib/ai/screen";
 
 /**
@@ -9,12 +9,12 @@ import { screenResume } from "@/lib/ai/screen";
 export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await aiContext();
   if ("error" in ctx) return ctx.error;
-  const { supabase, jobs } = ctx;
+  const { supabase, user, jobs } = ctx;
   const { id } = await params;
 
   const { data: candidate, error } = await supabase
     .from("candidates")
-    .select("id,job_id,email,location,experience,resume_path,resume_name")
+    .select("id,job_id,email,location,experience,resume_path,resume_name,ai_scored_at")
     .eq("id", id)
     .single();
   if (error || !candidate) return jsonError("not_found", 404);
@@ -22,6 +22,10 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   const mime = mimeFor(candidate.resume_name || candidate.resume_path);
   if (!mime) return jsonError("unsupported_file", 422);
   if (jobs.length === 0) return jsonError("no_open_roles", 409);
+  if (candidate.ai_scored_at && Date.now() - new Date(candidate.ai_scored_at).getTime() < AI_RESCORE_COOLDOWN_MS) {
+    return jsonError("ai_cooldown", 429);
+  }
+  if (!(await hasAiQuota(supabase, user.id))) return jsonError("ai_daily_limit", 429);
 
   try {
     const file = await downloadResume(supabase, candidate.resume_path);

@@ -1,6 +1,7 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import type { L } from "@/lib/i18n/config";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+import { hasAiQuota } from "@/lib/ai/route-helpers";
 import { DOCX_MIME, PDF_MIME, isAiConfigured, screenResume } from "@/lib/ai/screen";
 
 /**
@@ -113,7 +114,11 @@ export async function POST(request: NextRequest) {
   }
   await db.from("candidates").update({ resume_path: path, resume_name: cv.name.slice(0, 200) }).eq("id", candidate.id);
 
-  if (isAiConfigured()) {
+  // Over the owner's daily AI cap: keep the application, leave it for a manual re-score tomorrow.
+  const aiAllowed = isAiConfigured() && (await hasAiQuota(db, owner));
+  if (isAiConfigured() && !aiAllowed) await db.from("candidates").update({ ai_status: "error" }).eq("id", candidate.id);
+
+  if (aiAllowed) {
     after(async () => {
       const started = Date.now();
       try {

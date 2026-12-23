@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { screenResume } from "@/lib/ai/screen";
-import { aiContext, aiFailure, downloadResume, jsonError, mimeFor } from "@/lib/ai/route-helpers";
+import { aiContext, aiFailure, downloadResume, hasAiQuota, jsonError, mimeFor } from "@/lib/ai/route-helpers";
 
 /**
  * Create a candidate from an uploaded CV: Gemini reads it, picks the best
@@ -19,6 +19,7 @@ export async function POST(request: NextRequest) {
   const mime = mimeFor(fileName || path);
   if (!mime) return jsonError("unsupported_file", 422);
   if (jobs.length === 0) return jsonError("no_open_roles", 409);
+  if (!(await hasAiQuota(supabase, user.id))) return jsonError("ai_daily_limit", 429);
 
   const source = ["careers", "linkedin", "kariyernet", "referral", "inbound", "agency", "other"].includes(body?.source ?? "") ? body!.source! : "inbound";
 
