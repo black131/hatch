@@ -10,7 +10,8 @@ import { Logo } from "@/components/ui/logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { LanguageToggle } from "@/components/ui/language-toggle";
-import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+import { GOOGLE_CLIENT_ID, isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+import { GoogleSignInButton } from "@/components/auth/google-button";
 import { createClient } from "@/lib/supabase/client";
 
 /**
@@ -49,6 +50,22 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
     };
   }, []);
 
+  /** Google's own button returned an ID token — exchange it for a Supabase session. */
+  async function signInWithGoogleToken(idToken: string, nonce: string) {
+    setError(null);
+    setNotice(null);
+    setLoading(true);
+    const { error } = await createClient().auth.signInWithIdToken({ provider: "google", token: idToken, nonce });
+    if (error) {
+      setError(error.message || ui.authOAuthFailed);
+      setLoading(false);
+      return;
+    }
+    router.replace(target);
+    router.refresh();
+  }
+
+  /** Fallback when no client ID is configured: Supabase-hosted OAuth redirect. */
   async function signInWithGoogle() {
     setError(null);
     setNotice(null);
@@ -196,9 +213,13 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
 
           {isSupabaseConfigured && googleEnabled && (
           <>
-          <Button variant="outline" onClick={signInWithGoogle} disabled={loading} className="w-full gap-2">
-            <GoogleGlyph /> {ui.continueWithGoogle}
-          </Button>
+          {GOOGLE_CLIENT_ID ? (
+            <GoogleSignInButton clientId={GOOGLE_CLIENT_ID} lang={lang} mode={mode} onCredential={signInWithGoogleToken} />
+          ) : (
+            <Button variant="outline" onClick={signInWithGoogle} disabled={loading} className="w-full gap-2">
+              <GoogleGlyph /> {ui.continueWithGoogle}
+            </Button>
+          )}
 
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="h-px flex-1 bg-border" />
