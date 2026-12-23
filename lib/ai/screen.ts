@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type Part } from "@google/genai";
 import mammoth from "mammoth";
 import { z } from "zod";
 
@@ -9,8 +9,28 @@ import { z } from "zod";
 
 export const isAiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
 
-/** Override with GEMINI_MODEL; the default is the SDK's documented model. */
-const MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+/**
+ * Tried in order: GEMINI_MODEL (default: the SDK's documented model), then the
+ * comma-separated GEMINI_FALLBACK_MODELS, used when a model is overloaded.
+ */
+const MODELS = [
+  process.env.GEMINI_MODEL || "gemini-4-hydrogen",
+  ...(process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.8-flash,gemini-2.5-flash").split(",").map((m) => m.trim()).filter(Boolean),
+];
+
+/** HTTP status of a Gemini SDK error (both the models and interactions clients set `status`). */
+export const errorStatus = (e: unknown) => {
+  const status = (e as { status?: unknown })?.status;
+  return typeof status === "number" ? status : undefined;
+};
+
+/** Overload / transient server errors worth retrying or falling back on. */
+const isTransient = (e: unknown) => {
+  const status = errorStatus(e);
+  return status === 429 || status === 500 || status === 503 || status === 504;
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const PDF_MIME = "application/pdf";
 export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -56,14 +76,12 @@ Output:
 /** AI-side failures the route handlers map to user-facing messages. */
 export class AiError extends Error {}
 
-async function resumeInput(file: Buffer, mime: string) {
-  if (mime === PDF_MIME) {
-    return { type: "document" as const, data: file.toString("base64"), mime_type: "application/pdf" as const };
-  }
+async function resumePart(file: Buffer, mime: string): Promise<Part> {
+  if (mime === PDF_MIME) return { inlineData: { mimeType: PDF_MIME, data: file.toString("base64") } };
   if (mime === DOCX_MIME) {
     const { value } = await mammoth.extractRawText({ buffer: file });
     if (!value.trim()) throw new AiError("empty_resume");
-    return { type: "text" as const, text: `<resume>\n${value}\n</resume>` };
+    return { text: `<resume>\n${value}\n</resume>` };
   }
   throw new AiError("unsupported_file");
 }
@@ -76,17 +94,39 @@ export async function screenResume(file: Buffer, mime: string, jobs: ScreeningJo
     .map((j) => `<role job_id="${j.id}">\nTitle: ${j.title}\nDepartment: ${j.dept}\nLocation: ${j.location}\nCriteria: ${j.requirements || "(no written criteria - judge from the title)"}\n</role>`)
     .join("\n");
 
-  const interaction = await ai.interactions.create({
-    model: MODEL,
-    // Candidate data is personal data: don't keep the request on Google's side.
-    store: false,
-    system_instruction: SYSTEM,
-    input: [await resumeInput(file, mime), { type: "text", text: `Open roles:\n${roles}\n\nScreen this resume against every role.` }],
-    generation_config: { thinking_level: "medium" },
-    response_format: { type: "text", mime_type: "application/json", schema: z.toJSONSchema(ScreeningSchema) },
-  });
+  const parts: Part[] = [await resumePart(file, mime), { text: `Open roles:\n${roles}\n\nScreen this resume against every role.` }];
+  const responseJsonSchema = z.toJSONSchema(ScreeningSchema);
 
-  const raw = interaction.output_text;
+  // generateContent is stateless (nothing is kept as a stored conversation). The
+  // Interactions API returned 503s for gemini-4-hydrogen in testing while this worked.
+  const run = (model: string) =>
+    ai.models.generateContent({
+      model,
+      contents: [{ role: "user", parts }],
+      config: {
+        systemInstruction: SYSTEM,
+        responseMimeType: "application/json",
+        responseJsonSchema,
+        // One quick retry inside the SDK; overloads then fall through to the next model.
+        httpOptions: { timeout: 90_000, retryOptions: { attempts: 2, initialDelay: 1 } },
+      },
+    });
+
+  let response: Awaited<ReturnType<typeof run>> | undefined;
+  let lastError: unknown;
+  for (const model of MODELS) {
+    try {
+      response = await run(model);
+      break;
+    } catch (e) {
+      lastError = e;
+      if (!isTransient(e)) throw e;
+      await sleep(500);
+    }
+  }
+  if (!response) throw lastError;
+
+  const raw = response.text;
   if (!raw) throw new AiError("ai_empty");
   let json: unknown;
   try {
