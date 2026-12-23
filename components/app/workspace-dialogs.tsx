@@ -512,6 +512,12 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
       setError(tr ? "Geçerli bir tarih ve saat seçin." : "Pick a valid date and time.");
       return;
     }
+    const mode = String(f.get("mode") ?? "online");
+    const where = String(f.get("location") ?? "").trim();
+    if (mode === "online" && !/^https?:\/\/\S+$/i.test(where)) {
+      setError(tr ? "Online görüşme için geçerli bir bağlantı gerekli. “Meet oluştur”a basıp bağlantıyı kopyalayın, sonra “Yapıştır”a basın." : "An online interview needs a valid link. Use “New Meet”, copy the link, then press “Paste”.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -588,6 +594,21 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
             <Label htmlFor="int-location">{tr ? "Meet bağlantısı, adres veya telefon" : "Meet link, address or phone"}</Label>
             <div className="flex gap-2">
               <Input id="int-location" name="location" maxLength={300} placeholder={tr ? "https://meet.google.com/… ya da ofis adresi" : "https://meet.google.com/… or office address"} />
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const text = (await navigator.clipboard.readText()).trim();
+                    const el = document.getElementById("int-location") as HTMLInputElement | null;
+                    if (el && text) el.value = text;
+                  } catch {
+                    /* clipboard blocked: the field can still be typed into */
+                  }
+                }}
+                className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-lg border border-border px-3 text-[13px] font-medium text-foreground/80 hover:bg-muted"
+              >
+                {tr ? "Yapıştır" : "Paste"}
+              </button>
               <a
                 href="https://meet.google.com/new"
                 target="_blank"
