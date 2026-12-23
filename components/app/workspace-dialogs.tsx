@@ -377,15 +377,15 @@ function ImportResumesDialog({ onClose }: { onClose: () => void }) {
   }
 
   const pending = rows.some((r) => r.status === "queued" || r.status === "error");
-  const blocked = !live ? (tr ? "CV içe aktarmak için giriş yapmış olmanız gerekir." : "Sign in to import CVs.") : !aiConfigured ? (tr ? "AI henüz bağlı değil. Yönetici Anthropic API anahtarını eklediğinde bu özellik açılır." : "AI isn't connected yet. It turns on once the Anthropic API key is added.") : openJobs.length === 0 ? (tr ? "Eşleştirme için önce açık bir ilan oluşturun." : "Create an open role first to match against.") : null;
+  const blocked = !live ? (tr ? "CV içe aktarmak için giriş yapmış olmanız gerekir." : "Sign in to import CVs.") : !aiConfigured ? (tr ? "AI henüz bağlı değil. Yönetici Gemini API anahtarını eklediğinde bu özellik açılır." : "AI isn't connected yet. It turns on once the Gemini API key is added.") : openJobs.length === 0 ? (tr ? "Eşleştirme için önce açık bir ilan oluşturun." : "Create an open role first to match against.") : null;
 
   return (
     <Modal
       title={tr ? "CV'leri içe aktar" : "Import CVs"}
       description={
         tr
-          ? "Claude her CV'yi okur, açık ilanların kriterlerine göre puanlar ve adayı en uygun ilanın Başvuru aşamasına ekler."
-          : "Claude reads each CV, scores it against your open roles' criteria and adds the candidate to the best-matching role."
+          ? "Gemini her CV'yi okur, açık ilanların kriterlerine göre puanlar ve adayı en uygun ilanın Başvuru aşamasına ekler."
+          : "Gemini reads each CV, scores it against your open roles' criteria and adds the candidate to the best-matching role."
       }
       onClose={running ? () => {} : onClose}
     >

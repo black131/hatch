@@ -3,7 +3,7 @@ import { screenResume } from "@/lib/ai/screen";
 import { aiContext, aiFailure, downloadResume, jsonError, mimeFor } from "@/lib/ai/route-helpers";
 
 /**
- * Create a candidate from an uploaded CV: Claude reads it, picks the best
+ * Create a candidate from an uploaded CV: Gemini reads it, picks the best
  * matching open role by its criteria, and the candidate lands in that role's
  * Applied stage with the AI score, summary and skill breakdown.
  */

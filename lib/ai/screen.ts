@@ -1,14 +1,16 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { GoogleGenAI } from "@google/genai";
 import mammoth from "mammoth";
 import { z } from "zod";
 
 /**
- * Server-only: reads a CV with Claude and scores it against every open role's
- * criteria. Used by the import and re-screen route handlers.
+ * Server-only: reads a CV with Google Gemini and scores it against every open
+ * role's criteria. Used by the import and re-screen route handlers.
  */
 
-export const isAiConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
+export const isAiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
+
+/** Override with GEMINI_MODEL; the default is the SDK's documented model. */
+const MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
 
 export const PDF_MIME = "application/pdf";
 export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -51,44 +53,50 @@ Output:
 - skills: exactly 4 criteria taken from the best-matching role's requirements, each with a short label (tr/en) and a 0-100 score.
 - matches: one entry per role given, with its job_id copied exactly, the score, and a one-sentence reason (tr/en) citing concrete evidence or the main gap. Sort best first.`;
 
-async function resumeBlock(file: Buffer, mime: string): Promise<Anthropic.Beta.BetaContentBlockParam> {
+/** AI-side failures the route handlers map to user-facing messages. */
+export class AiError extends Error {}
+
+async function resumeInput(file: Buffer, mime: string) {
   if (mime === PDF_MIME) {
-    return { type: "document", source: { type: "base64", media_type: "application/pdf", data: file.toString("base64") } };
+    return { type: "document" as const, data: file.toString("base64"), mime_type: "application/pdf" as const };
   }
   if (mime === DOCX_MIME) {
     const { value } = await mammoth.extractRawText({ buffer: file });
-    if (!value.trim()) throw new Error("empty_resume");
-    return { type: "document", source: { type: "text", media_type: "text/plain", data: value } };
+    if (!value.trim()) throw new AiError("empty_resume");
+    return { type: "text" as const, text: `<resume>\n${value}\n</resume>` };
   }
-  throw new Error("unsupported_file");
+  throw new AiError("unsupported_file");
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
 export async function screenResume(file: Buffer, mime: string, jobs: ScreeningJob[]): Promise<Screening> {
-  const client = new Anthropic();
+  const ai = new GoogleGenAI({});
   const roles = jobs
     .map((j) => `<role job_id="${j.id}">\nTitle: ${j.title}\nDepartment: ${j.dept}\nLocation: ${j.location}\nCriteria: ${j.requirements || "(no written criteria - judge from the title)"}\n</role>`)
     .join("\n");
 
-  const response = await client.beta.messages.parse({
-    model: "claude-opus-5-5",
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(ScreeningSchema) },
-    system: SYSTEM,
-    messages: [
-      {
-        role: "user",
-        content: [await resumeBlock(file, mime), { type: "text", text: `Open roles:\n${roles}\n\nScreen this resume against every role.` }],
-      },
-    ],
+  const interaction = await ai.interactions.create({
+    model: MODEL,
+    // Candidate data is personal data: don't keep the request on Google's side.
+    store: false,
+    system_instruction: SYSTEM,
+    input: [await resumeInput(file, mime), { type: "text", text: `Open roles:\n${roles}\n\nScreen this resume against every role.` }],
+    generation_config: { thinking_level: "medium" },
+    response_format: { type: "text", mime_type: "application/json", schema: z.toJSONSchema(ScreeningSchema) },
   });
 
-  if (response.stop_reason === "refusal") throw new Error("ai_refused");
-  const out = response.parsed_output;
-  if (!out) throw new Error("ai_unparseable");
+  const raw = interaction.output_text;
+  if (!raw) throw new AiError("ai_empty");
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new AiError("ai_unparseable");
+  }
+  const parsed = ScreeningSchema.safeParse(json);
+  if (!parsed.success) throw new AiError("ai_unparseable");
+  const out = parsed.data;
 
   const known = new Set(jobs.map((j) => j.id));
   return {

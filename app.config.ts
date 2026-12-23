@@ -183,11 +183,11 @@ export const appConfig: AppConfig = {
 
   integrations: [
     {
-      key: "anthropic",
-      name: "Anthropic (Claude)",
-      envVars: ["ANTHROPIC_API_KEY"],
+      key: "gemini",
+      name: "Google Gemini",
+      envVars: ["GEMINI_API_KEY"],
       required: false,
-      docsUrl: "https://console.anthropic.com/settings/keys",
+      docsUrl: "https://aistudio.google.com/apikey",
       purpose: { tr: "Her özgeçmişi ilana göre okuyup AI uyum skorunu üretir. Bağlı değilken skorlar örnek veridir.", en: "Reads each resume against the role and produces the AI match score. Without it, scores are demo data." },
     },
     {
@@ -196,7 +196,7 @@ export const appConfig: AppConfig = {
       envVars: ["AFFINDA_API_KEY"],
       required: false,
       docsUrl: "https://www.affinda.com/resume-parser",
-      purpose: { tr: "Ayrı bir özgeçmiş ayrıştırıcı (isteğe bağlı). CV okuma şu an Claude ile yapılıyor; bu servise gerek yok.", en: "A separate resume parser (optional). CVs are currently read by Claude, so this isn't needed." },
+      purpose: { tr: "Ayrı bir özgeçmiş ayrıştırıcı (isteğe bağlı). CV okuma şu an Gemini ile yapılıyor; bu servise gerek yok.", en: "A separate resume parser (optional). CVs are currently read by Gemini, so this isn't needed." },
     },
     {
       key: "google_calendar",

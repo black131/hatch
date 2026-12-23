@@ -177,9 +177,9 @@ async function apiError(res: Response, lang: "tr" | "en") {
   const tr = lang === "tr";
   switch (body.error) {
     case "ai_not_configured":
-      return tr ? "AI bağlı değil (Anthropic API anahtarı eksik)." : "AI isn't connected (missing Anthropic API key).";
+      return tr ? "AI bağlı değil (Gemini API anahtarı eksik)." : "AI isn't connected (missing Gemini API key).";
     case "ai_auth":
-      return tr ? "Anthropic API anahtarı geçersiz." : "The Anthropic API key is invalid.";
+      return tr ? "Gemini API anahtarı geçersiz." : "The Gemini API key is invalid.";
     case "ai_rate_limited":
       return tr ? "AI şu an yoğun, biraz sonra tekrar deneyin." : "AI is busy, try again shortly.";
     case "ai_refused":

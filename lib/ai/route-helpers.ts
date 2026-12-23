@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
+import { ApiError } from "@google/genai";
 import type { L } from "@/lib/i18n/config";
 import { createClient } from "@/lib/supabase/server";
-import { DOCX_MIME, PDF_MIME, isAiConfigured, type ScreeningJob } from "@/lib/ai/screen";
+import { AiError, DOCX_MIME, PDF_MIME, isAiConfigured, type ScreeningJob } from "@/lib/ai/screen";
 
 /** Shared plumbing for the AI route handlers: auth, open roles, CV download. */
 
@@ -50,11 +50,15 @@ export async function downloadResume(supabase: Awaited<ReturnType<typeof createC
 
 /** Map a thrown error to a response the client can show. */
 export function aiFailure(e: unknown) {
-  if (e instanceof Anthropic.AuthenticationError) return jsonError("ai_auth", 502, "ANTHROPIC_API_KEY geçersiz");
-  if (e instanceof Anthropic.RateLimitError) return jsonError("ai_rate_limited", 429);
-  if (e instanceof Anthropic.APIError) return jsonError("ai_error", 502, e.message);
-  const message = e instanceof Error ? e.message : String(e);
-  if (message === "unsupported_file" || message === "empty_resume") return jsonError(message, 422);
-  if (message === "ai_refused") return jsonError("ai_refused", 422);
-  return jsonError("server_error", 500, message);
+  if (e instanceof ApiError) {
+    if (e.status === 400 && /api key/i.test(e.message)) return jsonError("ai_auth", 502);
+    if (e.status === 401 || e.status === 403) return jsonError("ai_auth", 502);
+    if (e.status === 429) return jsonError("ai_rate_limited", 429);
+    return jsonError("ai_error", 502, e.message);
+  }
+  if (e instanceof AiError) {
+    if (e.message === "unsupported_file" || e.message === "empty_resume") return jsonError(e.message, 422);
+    return jsonError("ai_refused", 422, e.message);
+  }
+  return jsonError("server_error", 500, e instanceof Error ? e.message : String(e));
 }

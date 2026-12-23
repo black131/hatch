@@ -198,7 +198,7 @@ export function CandidateDrawer({
               >
                 {busy === "screen" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                 {busy === "screen"
-                  ? tr ? "Claude CV'yi okuyor…" : "Claude is reading the CV…"
+                  ? tr ? "AI CV'yi okuyor…" : "AI is reading the CV…"
                   : candidate.aiStatus === "done"
                     ? tr ? "AI ile yeniden değerlendir" : "Re-screen with AI"
                     : tr ? "AI ile değerlendir" : "Screen with AI"}
