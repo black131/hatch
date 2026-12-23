@@ -35,7 +35,7 @@ export function Topbar() {
 
         <div className="ml-auto flex items-center gap-1.5">
           <button
-            onClick={() => openDialog("job")}
+            onClick={() => openDialog({ type: "job" })}
             className="hidden h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 sm:inline-flex"
           >
             <Plus className="h-4 w-4" />
@@ -74,7 +74,7 @@ export function Topbar() {
           );
         })}
         <button
-          onClick={() => openDialog("job")}
+          onClick={() => openDialog({ type: "job" })}
           className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-primary sm:hidden"
         >
           <Plus className="h-4 w-4" />

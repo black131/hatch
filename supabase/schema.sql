@@ -7,6 +7,9 @@
 --  Every row belongs to the user who created it (owner_id = auth.uid()) and
 --  Row Level Security keeps each account's workspace private. New accounts get
 --  a sample workspace via seed_demo_workspace(), called once by the app.
+--
+--  Then apply supabase/migrations/*.sql in order (CV storage, AI matching,
+--  interviews).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 create table if not exists public.jobs (

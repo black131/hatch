@@ -57,6 +57,19 @@ export interface Candidate {
   skills: SkillScore[];
   /** Recruiter notes (free text, kept as-is). */
   notes?: { who: string; at: string; text: L }[];
+  /** Storage path of the uploaded CV (private bucket), if any. */
+  resumePath?: string | null;
+  resumeName?: string | null;
+  /** Whether the score/skills came from the AI ("done") or the recruiter. */
+  aiStatus?: "none" | "done" | "error";
+  /** AI fit against every open role, best first. */
+  aiMatches?: AiMatch[];
+}
+
+export interface AiMatch {
+  job_id: string;
+  score: number;
+  reason: L;
 }
 
 export const candidates: Candidate[] = [
@@ -353,6 +366,8 @@ export interface Job {
   type: L;
   status: "open" | "interviewing" | "paused" | "closed";
   openedAt: string;
+  /** Criteria the AI matches resumes against. */
+  requirements?: string;
 }
 
 export const jobs: Job[] = [

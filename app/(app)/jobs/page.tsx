@@ -33,7 +33,7 @@ export default function JobsPage() {
           </p>
         </div>
         <button
-          onClick={() => openDialog("job")}
+          onClick={() => openDialog({ type: "job" })}
           className="ml-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
         >
           <Plus className="h-4 w-4" />
@@ -102,6 +102,26 @@ export default function JobsPage() {
                 <span className="text-[11.5px] text-muted-foreground">
                   {lang === "tr" ? "Açıldı" : "Opened"} {formatDate(j.openedAt, { day: "2-digit", month: "short" })}
                 </span>
+              </div>
+
+              {/* Criteria the AI matches CVs against */}
+              <div className="mt-3 rounded-xl border border-dashed border-border px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="label-mono text-muted-foreground">{lang === "tr" ? "Kriterler" : "Criteria"}</p>
+                  <button
+                    onClick={() => openDialog({ type: "criteria", jobId: j.id })}
+                    className="cursor-pointer text-[12px] font-medium text-primary hover:underline"
+                  >
+                    {j.requirements ? (lang === "tr" ? "Düzenle" : "Edit") : lang === "tr" ? "Ekle" : "Add"}
+                  </button>
+                </div>
+                <p className="mt-1 line-clamp-3 text-[12.5px] leading-relaxed text-foreground/80">
+                  {j.requirements || (
+                    <span className="text-muted-foreground">
+                      {lang === "tr" ? "Kriter yok. AI eşleştirmesi için aranan nitelikleri ekleyin." : "No criteria yet. Add what you're looking for so the AI can match CVs."}
+                    </span>
+                  )}
+                </p>
               </div>
 
               {/* Top matches for this role */}

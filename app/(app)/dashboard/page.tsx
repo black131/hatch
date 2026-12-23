@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Search,
   Sparkles,
+  FileUp,
   Plus,
   Briefcase,
 } from "lucide-react";
@@ -47,7 +48,7 @@ export default function DashboardPage() {
   const { t, lang } = useLang();
 
   // Single source of truth for candidate state — moving cards updates it (and Supabase when live).
-  const { candidates: rows, jobs, loading, error, live, setStage, openDialog } = useWorkspace();
+  const { candidates: rows, jobs, interviews, loading, error, live, setStage, openDialog } = useWorkspace();
   const [picked, setPicked] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [query, setQuery] = useState("");
@@ -70,7 +71,7 @@ export default function DashboardPage() {
   const moveForward = (id: string) => step(id, 1);
   const moveBack = (id: string) => step(id, -1);
 
-  const kpis = workspaceKpis(rows, jobs, live);
+  const kpis = workspaceKpis(rows, jobs, live, interviews);
   const funnel = workspaceFunnel(rows, live);
   const sourceBreakdown = workspaceSources(rows, live);
   const funnelTop = funnel[0].value || 1;
@@ -114,7 +115,14 @@ export default function DashboardPage() {
             </div>
             <div className="ml-auto flex items-center gap-2">
               <button
-                onClick={() => openDialog("candidate")}
+                onClick={() => openDialog({ type: "import" })}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-[13px] font-semibold text-foreground shadow-pill transition-colors hover:bg-muted"
+              >
+                <FileUp className="h-4 w-4 text-primary" />
+                {lang === "tr" ? "CV'leri içe aktar" : "Import CVs"}
+              </button>
+              <button
+                onClick={() => openDialog({ type: "candidate" })}
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
               >
                 <Plus className="h-4 w-4" />

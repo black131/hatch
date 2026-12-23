@@ -1,18 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { X, CalendarPlus, Mail, MapPin, Briefcase, Check, Trash2, Loader2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { X, CalendarPlus, Mail, MapPin, Briefcase, Check, Trash2, Loader2, FileText, Download, Upload, Sparkles, ArrowRightLeft } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreRing, SkillBar } from "@/components/app/score";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
 import { useWorkspace } from "@/lib/data/workspace";
+import { formatWhen } from "@/lib/interviews";
+import { InviteActions } from "@/components/app/workspace-dialogs";
 import { STAGE_META, SOURCE_META, STAGES, type Candidate, type Stage } from "@/lib/demo/data";
 
 /**
  * Right-hand candidate detail drawer: AI résumé summary, score breakdown by
- * skill, the stage stepper, notes (add your own) and delete. The parent owns
- * selection + stage state; notes and delete go through the workspace.
+ * skill, CV upload/download and AI re-screening (with a better-role
+ * suggestion), interviews with invite links, the stage stepper, notes and
+ * delete. The parent owns selection + stage state; the rest goes through the
+ * workspace.
  */
 export function CandidateDrawer({
   candidate,
@@ -24,11 +28,19 @@ export function CandidateDrawer({
   onAdvance: (id: string, stage: Stage) => void;
 }) {
   const { t, lang } = useLang();
-  const { addNote, deleteCandidate } = useWorkspace();
+  const { addNote, deleteCandidate, uploadResume, downloadResume, screenCandidate, moveToJob, openDialog, interviews, jobs, aiConfigured, live } = useWorkspace();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const candidateInterviews = interviews.filter((i) => i.candidateId === candidate.id);
+  const bestMatch = candidate.aiMatches?.[0];
+  const currentMatch = candidate.aiMatches?.find((m) => m.job_id === candidate.jobId);
+  const betterJob =
+    bestMatch && bestMatch.job_id !== candidate.jobId && bestMatch.score >= (currentMatch?.score ?? 0) + 10
+      ? jobs.find((j) => j.id === bestMatch.job_id && j.status !== "closed")
+      : undefined;
   const stageIdx = STAGES.indexOf(candidate.stage);
   const tr = lang === "tr";
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState<"note" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"note" | "delete" | "upload" | "download" | "screen" | "move" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function saveNote(e: React.FormEvent) {
@@ -44,6 +56,32 @@ export function CandidateDrawer({
     } finally {
       setBusy(null);
     }
+  }
+
+  /** Run an async action with a busy flag and the shared error line. */
+  async function act(kind: NonNullable<typeof busy>, fn: () => Promise<unknown>, fallback: string) {
+    setBusy(kind);
+    setActionError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setActionError((err as { message?: string })?.message || fallback);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onPickResume(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await act("upload", async () => {
+      await uploadResume(candidate.id, file);
+      if (aiConfigured) {
+        setBusy("screen");
+        await screenCandidate(candidate.id);
+      }
+    }, tr ? "CV yüklenemedi." : "Couldn't upload the CV.");
   }
 
   async function remove() {
@@ -116,6 +154,103 @@ export function CandidateDrawer({
             </p>
           )}
         </div>
+
+        {/* CV + AI */}
+        {live && (
+          <div>
+            <p className="label-mono text-muted-foreground">CV</p>
+            <input ref={fileInput} type="file" accept=".pdf,.docx" hidden onChange={onPickResume} />
+            {candidate.resumePath ? (
+              <div className="mt-2 flex items-center gap-2 rounded-xl border border-border bg-muted/30 p-2.5">
+                <FileText className="h-4 w-4 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{candidate.resumeName || "CV"}</span>
+                <button
+                  onClick={() => act("download", () => downloadResume(candidate), tr ? "CV indirilemedi." : "Couldn't download the CV.")}
+                  disabled={busy !== null}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
+                >
+                  {busy === "download" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                  {tr ? "İndir" : "Download"}
+                </button>
+                <button
+                  onClick={() => fileInput.current?.click()}
+                  disabled={busy !== null}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
+                >
+                  {tr ? "Değiştir" : "Replace"}
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => fileInput.current?.click()}
+                disabled={busy !== null}
+                className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-[12.5px] font-medium text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50"
+              >
+                {busy === "upload" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                {tr ? "CV yükle (PDF / DOCX)" : "Upload CV (PDF / DOCX)"}
+              </button>
+            )}
+            {candidate.resumePath && aiConfigured && (
+              <button
+                onClick={() => act("screen", () => screenCandidate(candidate.id), tr ? "AI değerlendirmesi başarısız." : "AI screening failed.")}
+                disabled={busy !== null}
+                className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary/10 py-2 text-[12.5px] font-semibold text-primary hover:bg-primary/15 disabled:opacity-50"
+              >
+                {busy === "screen" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {busy === "screen"
+                  ? tr ? "Claude CV'yi okuyor…" : "Claude is reading the CV…"
+                  : candidate.aiStatus === "done"
+                    ? tr ? "AI ile yeniden değerlendir" : "Re-screen with AI"
+                    : tr ? "AI ile değerlendir" : "Screen with AI"}
+              </button>
+            )}
+            {candidate.aiMatches && candidate.aiMatches.length > 0 && (
+              <div className="mt-3 space-y-1.5">
+                <p className="text-[11px] font-medium text-muted-foreground">{tr ? "İlanlara göre AI uyumu" : "AI fit by role"}</p>
+                {candidate.aiMatches.slice(0, 3).map((m) => {
+                  const job = jobs.find((j) => j.id === m.job_id);
+                  if (!job) return null;
+                  return (
+                    <div key={m.job_id} className={cn("rounded-lg border px-2.5 py-2", m.job_id === candidate.jobId ? "border-primary/40 bg-primary/[0.04]" : "border-border")}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[12px] font-semibold">{job.title}</span>
+                        <span className="tnum text-[12px] font-bold">{m.score}</span>
+                      </div>
+                      <p className="mt-0.5 text-[11.5px] leading-snug text-muted-foreground">{t(m.reason)}</p>
+                    </div>
+                  );
+                })}
+                {betterJob && (
+                  <button
+                    onClick={() => act("move", () => moveToJob(candidate.id, betterJob.id), tr ? "Taşınamadı." : "Couldn't move.")}
+                    disabled={busy !== null}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-primary/40 py-2 text-[12px] font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+                  >
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    {tr ? `“${betterJob.title}” ilanına taşı` : `Move to “${betterJob.title}”`}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Interviews */}
+        {candidateInterviews.length > 0 && (
+          <div>
+            <p className="label-mono text-muted-foreground">{tr ? "Mülakatlar" : "Interviews"}</p>
+            <div className="mt-2 space-y-2">
+              {candidateInterviews.map((i) => (
+                <div key={i.id} className="rounded-xl border border-border bg-muted/30 p-2.5">
+                  <p className="text-[12.5px] font-medium">{formatWhen(i, lang)}</p>
+                  <div className="mt-1">
+                    <InviteActions interview={i} candidate={candidate} compact />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Stage stepper */}
         <div>
@@ -191,12 +326,11 @@ export function CandidateDrawer({
         {/* Actions */}
         <div className="grid grid-cols-2 gap-2">
           <button
-            disabled
-            title={tr ? "Takvim entegrasyonu yakında" : "Calendar integration coming soon"}
-            className="inline-flex cursor-not-allowed items-center justify-center gap-1.5 rounded-lg bg-muted py-2.5 text-[13px] font-semibold text-muted-foreground"
+            onClick={() => openDialog({ type: "interview", candidateId: candidate.id })}
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary py-2.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
             <CalendarPlus className="h-4 w-4" />
-            {tr ? "Mülakat · Yakında" : "Schedule · Soon"}
+            {tr ? "Mülakat planla" : "Schedule"}
           </button>
           <button
             onClick={() => {

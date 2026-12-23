@@ -159,7 +159,7 @@ export const appConfig: AppConfig = {
         { label: { tr: "Panel", en: "Dashboard" }, href: "/dashboard", icon: "layout-dashboard" },
         { label: { tr: "Adaylar", en: "Candidates" }, href: "/candidates", icon: "users" },
         { label: { tr: "İlanlar", en: "Jobs" }, href: "/jobs", icon: "briefcase" },
-        { label: { tr: "Mülakatlar", en: "Interviews" }, href: "/interviews", icon: "calendar-check", badge: { tr: "Yakında", en: "Soon" }, muted: true },
+        { label: { tr: "Mülakatlar", en: "Interviews" }, href: "/interviews", icon: "calendar-check" },
       ],
     },
     {
@@ -177,6 +177,7 @@ export const appConfig: AppConfig = {
     { label: { tr: "Panel", en: "Dashboard" }, href: "/dashboard", icon: "layout-dashboard" },
     { label: { tr: "Adaylar", en: "Candidates" }, href: "/candidates", icon: "users" },
     { label: { tr: "İlanlar", en: "Jobs" }, href: "/jobs", icon: "briefcase" },
+    { label: { tr: "Mülakatlar", en: "Interviews" }, href: "/interviews", icon: "calendar-check" },
     { label: { tr: "Ayarlar", en: "Settings" }, href: "/settings", icon: "settings" },
   ],
 
@@ -195,7 +196,7 @@ export const appConfig: AppConfig = {
       envVars: ["AFFINDA_API_KEY"],
       required: false,
       docsUrl: "https://www.affinda.com/resume-parser",
-      purpose: { tr: "Yüklenen PDF/DOCX özgeçmişleri aday alanlarına dönüştürür. Bağlı değilken adaylar elle eklenir.", en: "Parses uploaded PDF/DOCX resumes into candidate fields. Without it, candidates are added manually." },
+      purpose: { tr: "Ayrı bir özgeçmiş ayrıştırıcı (isteğe bağlı). CV okuma şu an Claude ile yapılıyor; bu servise gerek yok.", en: "A separate resume parser (optional). CVs are currently read by Claude, so this isn't needed." },
     },
     {
       key: "google_calendar",
@@ -203,7 +204,7 @@ export const appConfig: AppConfig = {
       envVars: ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"],
       required: false,
       docsUrl: "https://console.cloud.google.com/apis/credentials",
-      purpose: { tr: "Mülakatları takviminizden planlar ve davet gönderir. Bağlı değilken mülakat planlama kapalıdır.", en: "Schedules interviews and sends invites from your calendar. Without it, scheduling is off." },
+      purpose: { tr: "Takvim API bağlantısı (isteğe bağlı). Bağlı değilken davetler Google Takvim bağlantısı, .ics dosyası veya e-posta taslağıyla iletilir.", en: "Calendar API connection (optional). Without it, invites go out via a Google Calendar link, an .ics file or an email draft." },
     },
     {
       key: "supabase",

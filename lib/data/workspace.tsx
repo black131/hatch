@@ -12,6 +12,7 @@ import {
   sourceBreakdown as demoSources,
   STAGES,
   SOURCE_META,
+  type AiMatch,
   type Candidate,
   type DKpi,
   type Job,
@@ -19,10 +20,12 @@ import {
 } from "@/lib/demo/data";
 
 /**
- * The signed-in user's workspace (jobs + candidates), shared by every page in
- * the app shell through <WorkspaceProvider>. Reads and writes Supabase when
- * it's connected — seeding a sample workspace on first visit — and keeps the
- * same API on top of lib/demo/data.ts in demo mode.
+ * The signed-in user's workspace (jobs, candidates, interviews), shared by
+ * every page in the app shell through <WorkspaceProvider>. Reads and writes
+ * Supabase when it's connected — seeding a sample workspace on first visit —
+ * and keeps the same API on top of lib/demo/data.ts in demo mode. CV files
+ * live in the private "resumes" bucket under <user id>/…; AI screening runs in
+ * the /api/candidates route handlers.
  */
 
 interface JobRow {
@@ -33,6 +36,7 @@ interface JobRow {
   type: L;
   status: Job["status"];
   opened_at: string;
+  requirements: string | null;
 }
 
 interface CandidateRow {
@@ -50,6 +54,34 @@ interface CandidateRow {
   summary: L;
   skills: Candidate["skills"];
   notes: NonNullable<Candidate["notes"]>;
+  resume_path?: string | null;
+  resume_name?: string | null;
+  ai_status?: Candidate["aiStatus"];
+  ai_matches?: AiMatch[];
+}
+
+export interface Interview {
+  id: string;
+  candidateId: string;
+  jobId: string | null;
+  startsAt: string;
+  durationMin: number;
+  mode: "online" | "onsite" | "phone";
+  location: string;
+  interviewer: string;
+  notes: string;
+}
+
+interface InterviewRow {
+  id: string;
+  candidate_id: string;
+  job_id: string | null;
+  starts_at: string;
+  duration_min: number;
+  mode: Interview["mode"];
+  location: string;
+  interviewer: string;
+  notes: string;
 }
 
 const toJob = (r: JobRow): Job => ({
@@ -60,6 +92,7 @@ const toJob = (r: JobRow): Job => ({
   type: r.type,
   status: r.status,
   openedAt: r.opened_at,
+  requirements: r.requirements ?? "",
 });
 
 const toCandidate = (r: CandidateRow): Candidate => ({
@@ -77,10 +110,34 @@ const toCandidate = (r: CandidateRow): Candidate => ({
   summary: r.summary,
   skills: r.skills ?? [],
   notes: r.notes ?? [],
+  resumePath: r.resume_path ?? null,
+  resumeName: r.resume_name ?? null,
+  aiStatus: r.ai_status ?? "none",
+  aiMatches: r.ai_matches ?? [],
+});
+
+const toInterview = (r: InterviewRow): Interview => ({
+  id: r.id,
+  candidateId: r.candidate_id,
+  jobId: r.job_id,
+  startsAt: r.starts_at,
+  durationMin: r.duration_min,
+  mode: r.mode,
+  location: r.location,
+  interviewer: r.interviewer,
+  notes: r.notes,
 });
 
 /** Free text typed by the user is stored the same in both languages. */
 const both = (text: string): L => ({ tr: text, en: text });
+
+/** Storage-safe file name: ASCII letters, digits, dot, dash, underscore. */
+const safeName = (name: string) =>
+  name
+    .normalize("NFKD")
+    .replace(/[^\w.-]+/g, "_")
+    .replace(/_+/g, "_")
+    .slice(-120);
 
 async function fetchWorkspace() {
   const supabase = createClient();
@@ -88,29 +145,60 @@ async function fetchWorkspace() {
     Promise.all([
       supabase.from("jobs").select("*").order("opened_at", { ascending: false }),
       supabase.from("candidates").select("*").order("score", { ascending: false }),
+      supabase.from("interviews").select("*").order("starts_at", { ascending: true }),
     ]);
 
-  let [jobsRes, candRes] = await load();
+  let [jobsRes, candRes, intRes] = await load();
   if (jobsRes.error) throw jobsRes.error;
   if (candRes.error) throw candRes.error;
+  if (intRes.error) throw intRes.error;
 
   if (jobsRes.data.length === 0 && candRes.data.length === 0) {
     const { data: seeded, error } = await supabase.rpc("seed_demo_workspace");
     if (error) throw error;
     if (seeded) {
-      [jobsRes, candRes] = await load();
+      [jobsRes, candRes, intRes] = await load();
       if (jobsRes.error) throw jobsRes.error;
       if (candRes.error) throw candRes.error;
+      if (intRes.error) throw intRes.error;
     }
   }
 
   return {
     jobs: (jobsRes.data as JobRow[]).map(toJob),
     candidates: (candRes.data as CandidateRow[]).map(toCandidate),
+    interviews: (intRes.data as InterviewRow[]).map(toInterview),
   };
 }
 
+/** Turn an API error body into a short message for the UI. */
+async function apiError(res: Response, lang: "tr" | "en") {
+  const body = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
+  const tr = lang === "tr";
+  switch (body.error) {
+    case "ai_not_configured":
+      return tr ? "AI bağlı değil (Anthropic API anahtarı eksik)." : "AI isn't connected (missing Anthropic API key).";
+    case "ai_auth":
+      return tr ? "Anthropic API anahtarı geçersiz." : "The Anthropic API key is invalid.";
+    case "ai_rate_limited":
+      return tr ? "AI şu an yoğun, biraz sonra tekrar deneyin." : "AI is busy, try again shortly.";
+    case "ai_refused":
+      return tr ? "AI bu dosyayı değerlendiremedi." : "AI couldn't assess this file.";
+    case "no_open_roles":
+      return tr ? "Eşleştirme için açık bir ilan yok." : "There are no open roles to match against.";
+    case "unsupported_file":
+      return tr ? "Yalnızca PDF ve DOCX desteklenir." : "Only PDF and DOCX are supported.";
+    case "empty_resume":
+      return tr ? "Dosyada okunabilir metin yok." : "The file has no readable text.";
+    case "no_resume":
+      return tr ? "Bu adayın CV'si yok." : "This candidate has no CV.";
+    default:
+      return body.detail || body.error || (tr ? "Bir şeyler ters gitti." : "Something went wrong.");
+  }
+}
+
 export interface WorkspaceUser {
+  id: string;
   name: string;
   email: string;
   avatarUrl?: string;
@@ -122,6 +210,7 @@ export interface NewJobInput {
   location: string;
   type: string;
   status: Job["status"];
+  requirements: string;
 }
 
 export interface NewCandidateInput {
@@ -135,21 +224,47 @@ export interface NewCandidateInput {
   summary: string;
 }
 
-type Dialog = "job" | "candidate" | null;
+export interface NewInterviewInput {
+  candidateId: string;
+  startsAt: string;
+  durationMin: number;
+  mode: Interview["mode"];
+  location: string;
+  interviewer: string;
+  notes: string;
+}
+
+export type Dialog =
+  | { type: "job" }
+  | { type: "candidate" }
+  | { type: "import" }
+  | { type: "criteria"; jobId: string }
+  | { type: "interview"; candidateId: string }
+  | null;
 
 interface WorkspaceValue {
   jobs: Job[];
   candidates: Candidate[];
+  interviews: Interview[];
   loading: boolean;
   error: string | null;
   live: boolean;
+  aiConfigured: boolean;
   user: WorkspaceUser | null;
   setStage: (id: string, stage: Stage) => void;
   setJobStatus: (id: string, status: Job["status"]) => void;
+  updateJobRequirements: (id: string, requirements: string) => Promise<void>;
   addJob: (input: NewJobInput) => Promise<Job>;
   addCandidate: (input: NewCandidateInput) => Promise<Candidate>;
   addNote: (candidateId: string, text: string) => Promise<void>;
   deleteCandidate: (id: string) => Promise<void>;
+  uploadResume: (candidateId: string, file: File) => Promise<void>;
+  downloadResume: (candidate: Candidate) => Promise<void>;
+  importResume: (file: File, source: Candidate["source"]) => Promise<Candidate>;
+  screenCandidate: (id: string) => Promise<Candidate>;
+  moveToJob: (candidateId: string, jobId: string) => Promise<void>;
+  addInterview: (input: NewInterviewInput) => Promise<Interview>;
+  deleteInterview: (id: string) => Promise<void>;
   signOut: () => Promise<void>;
   dialog: Dialog;
   openDialog: (d: Exclude<Dialog, null>) => void;
@@ -158,15 +273,29 @@ interface WorkspaceValue {
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
 
-const DEMO_USER: WorkspaceUser = { name: "Alex Jordan", email: "demo@demo.app" };
+const DEMO_USER: WorkspaceUser = { id: "demo", name: "Alex Jordan", email: "demo@demo.app" };
+const MAX_RESUME_BYTES = 10 * 1024 * 1024;
+const RESUME_TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+function resumeContentType(file: File) {
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return RESUME_TYPES[ext] ?? null;
+}
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [jobs, setJobs] = useState<Job[]>(isSupabaseConfigured ? [] : demoJobs);
   const [candidates, setCandidates] = useState<Candidate[]>(isSupabaseConfigured ? [] : demoCandidates);
+  const [interviews, setInterviews] = useState<Interview[]>([]);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState<WorkspaceUser | null>(isSupabaseConfigured ? null : DEMO_USER);
+  const [aiConfigured, setAiConfigured] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+
+  const lang = (): "tr" | "en" => (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "tr");
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -179,17 +308,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         if (cancelled || !u) return;
         const meta = u.user_metadata ?? {};
         setUser({
+          id: u.id,
           name: meta.full_name || meta.name || u.email?.split("@")[0] || "",
           email: u.email ?? "",
           avatarUrl: meta.avatar_url || meta.picture,
         });
       });
 
+    fetch("/api/ai/status")
+      .then((r) => (r.ok ? r.json() : { configured: false }))
+      .then((s: { configured?: boolean }) => {
+        if (!cancelled) setAiConfigured(Boolean(s.configured));
+      })
+      .catch(() => {});
+
     fetchWorkspace()
       .then((ws) => {
         if (cancelled) return;
         setJobs(ws.jobs);
         setCandidates(ws.candidates);
+        setInterviews(ws.interviews);
       })
       .catch((e: { message?: string }) => {
         if (!cancelled) setError(e?.message ?? "Unknown error");
@@ -201,6 +339,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  const replaceCandidate = useCallback((row: CandidateRow) => {
+    const next = toCandidate(row);
+    setCandidates((rows) => (rows.some((c) => c.id === next.id) ? rows.map((c) => (c.id === next.id ? next : c)) : [next, ...rows]));
+    return next;
   }, []);
 
   /** Move a candidate to a stage — optimistic, reverted if the write fails. */
@@ -248,6 +392,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
+  const updateJobRequirements = useCallback(async (id: string, requirements: string) => {
+    const value = requirements.trim();
+    if (isSupabaseConfigured) {
+      const { error } = await createClient().from("jobs").update({ requirements: value }).eq("id", id);
+      if (error) throw error;
+    }
+    setJobs((rows) => rows.map((j) => (j.id === id ? { ...j, requirements: value } : j)));
+  }, []);
+
   const addJob = useCallback(async (input: NewJobInput) => {
     const fields = {
       title: input.title.trim(),
@@ -255,6 +408,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       location: both(input.location.trim()),
       type: both(input.type.trim()),
       status: input.status,
+      requirements: input.requirements.trim(),
     };
     let job: Job;
     if (isSupabaseConfigured) {
@@ -283,24 +437,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         experience: input.experience.trim(),
         summary: both(input.summary.trim()),
       };
-      let candidate: Candidate;
       if (isSupabaseConfigured) {
         const { data, error } = await createClient().from("candidates").insert(fields).select().single();
         if (error) throw error;
-        candidate = toCandidate(data as CandidateRow);
-      } else {
-        candidate = toCandidate({
-          ...fields,
-          id: `cand-${Date.now()}`,
-          applied_at: new Date().toISOString(),
-          skills: [],
-          notes: [],
-        });
+        return replaceCandidate(data as CandidateRow);
       }
-      setCandidates((rows) => [candidate, ...rows]);
-      return candidate;
+      return replaceCandidate({ ...fields, id: `cand-${Date.now()}`, applied_at: new Date().toISOString(), skills: [], notes: [] });
     },
-    [jobs],
+    [jobs, replaceCandidate],
   );
 
   const addNote = useCallback(
@@ -318,12 +462,148 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [candidates, user],
   );
 
-  const deleteCandidate = useCallback(async (id: string) => {
+  const deleteCandidate = useCallback(
+    async (id: string) => {
+      const current = candidates.find((c) => c.id === id);
+      if (isSupabaseConfigured) {
+        const supabase = createClient();
+        const { error } = await supabase.from("candidates").delete().eq("id", id);
+        if (error) throw error;
+        // Best effort: the row is gone either way, don't fail the delete on storage.
+        if (current?.resumePath) await supabase.storage.from("resumes").remove([current.resumePath]);
+      }
+      setCandidates((rows) => rows.filter((c) => c.id !== id));
+      setInterviews((rows) => rows.filter((i) => i.candidateId !== id));
+    },
+    [candidates],
+  );
+
+  /** Upload into <uid>/<folder>/… and return the storage path. */
+  const putResume = useCallback(
+    async (file: File, folder: string) => {
+      const tr = lang() === "tr";
+      if (!isSupabaseConfigured || !user || user.id === "demo") throw new Error(tr ? "CV yüklemek için giriş yapın." : "Sign in to upload CVs.");
+      const contentType = resumeContentType(file);
+      if (!contentType) throw new Error(tr ? "Yalnızca PDF ve DOCX desteklenir." : "Only PDF and DOCX are supported.");
+      if (file.size > MAX_RESUME_BYTES) throw new Error(tr ? "Dosya 10 MB'tan büyük olamaz." : "The file must be 10 MB or smaller.");
+      const path = `${user.id}/${folder}/${Date.now()}-${safeName(file.name)}`;
+      const { error } = await createClient().storage.from("resumes").upload(path, file, { contentType, upsert: false });
+      if (error) throw error;
+      return path;
+    },
+    [user],
+  );
+
+  const uploadResume = useCallback(
+    async (candidateId: string, file: File) => {
+      const previous = candidates.find((c) => c.id === candidateId)?.resumePath;
+      const path = await putResume(file, candidateId);
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("candidates")
+        .update({ resume_path: path, resume_name: file.name.slice(0, 200) })
+        .eq("id", candidateId)
+        .select()
+        .single();
+      if (error) throw error;
+      replaceCandidate(data as CandidateRow);
+      if (previous && previous !== path) await supabase.storage.from("resumes").remove([previous]);
+    },
+    [candidates, putResume, replaceCandidate],
+  );
+
+  const downloadResume = useCallback(async (candidate: Candidate) => {
+    if (!candidate.resumePath) return;
+    const { data, error } = await createClient()
+      .storage.from("resumes")
+      .createSignedUrl(candidate.resumePath, 60, { download: candidate.resumeName || true });
+    if (error || !data) throw error ?? new Error("download_failed");
+    window.location.assign(data.signedUrl);
+  }, []);
+
+  const importResume = useCallback(
+    async (file: File, source: Candidate["source"]) => {
+      const path = await putResume(file, "inbox");
+      const res = await fetch("/api/candidates/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path, fileName: file.name, source }),
+      });
+      if (!res.ok) {
+        const message = await apiError(res, lang());
+        await createClient().storage.from("resumes").remove([path]);
+        throw new Error(message);
+      }
+      const { candidate } = (await res.json()) as { candidate: CandidateRow };
+      return replaceCandidate(candidate);
+    },
+    [putResume, replaceCandidate],
+  );
+
+  const screenCandidate = useCallback(
+    async (id: string) => {
+      const res = await fetch(`/api/candidates/${id}/screen`, { method: "POST" });
+      if (!res.ok) throw new Error(await apiError(res, lang()));
+      const { candidate } = (await res.json()) as { candidate: CandidateRow };
+      return replaceCandidate(candidate);
+    },
+    [replaceCandidate],
+  );
+
+  /** Move a candidate to another role, carrying over the AI score for it. */
+  const moveToJob = useCallback(
+    async (candidateId: string, jobId: string) => {
+      const current = candidates.find((c) => c.id === candidateId);
+      const job = jobs.find((j) => j.id === jobId);
+      if (!current || !job) return;
+      const match = current.aiMatches?.find((m) => m.job_id === jobId);
+      const patch = { job_id: jobId, role: job.title, ...(match ? { score: match.score } : {}) };
+      if (isSupabaseConfigured) {
+        const { error } = await createClient().from("candidates").update(patch).eq("id", candidateId);
+        if (error) throw error;
+      }
+      setCandidates((rows) =>
+        rows.map((c) => (c.id === candidateId ? { ...c, jobId, role: job.title, score: match?.score ?? c.score } : c)),
+      );
+    },
+    [candidates, jobs],
+  );
+
+  const addInterview = useCallback(
+    async (input: NewInterviewInput) => {
+      const candidate = candidates.find((c) => c.id === input.candidateId);
+      const fields = {
+        candidate_id: input.candidateId,
+        job_id: candidate?.jobId || null,
+        starts_at: input.startsAt,
+        duration_min: input.durationMin,
+        mode: input.mode,
+        location: input.location.trim(),
+        interviewer: input.interviewer.trim(),
+        notes: input.notes.trim(),
+      };
+      let interview: Interview;
+      if (isSupabaseConfigured) {
+        const { data, error } = await createClient().from("interviews").insert(fields).select().single();
+        if (error) throw error;
+        interview = toInterview(data as InterviewRow);
+      } else {
+        interview = toInterview({ ...fields, id: `int-${Date.now()}` });
+      }
+      setInterviews((rows) => [...rows, interview].sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
+      // Scheduling an interview moves an earlier-stage candidate into Interview.
+      if (candidate && STAGES.indexOf(candidate.stage) < STAGES.indexOf("interview")) setStage(candidate.id, "interview");
+      return interview;
+    },
+    [candidates, setStage],
+  );
+
+  const deleteInterview = useCallback(async (id: string) => {
     if (isSupabaseConfigured) {
-      const { error } = await createClient().from("candidates").delete().eq("id", id);
+      const { error } = await createClient().from("interviews").delete().eq("id", id);
       if (error) throw error;
     }
-    setCandidates((rows) => rows.filter((c) => c.id !== id));
+    setInterviews((rows) => rows.filter((i) => i.id !== id));
   }, []);
 
   const signOut = useCallback(async () => {
@@ -334,22 +614,36 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     () => ({
       jobs,
       candidates,
+      interviews,
       loading,
       error,
       live: isSupabaseConfigured,
+      aiConfigured,
       user,
       setStage,
       setJobStatus,
+      updateJobRequirements,
       addJob,
       addCandidate,
       addNote,
       deleteCandidate,
+      uploadResume,
+      downloadResume,
+      importResume,
+      screenCandidate,
+      moveToJob,
+      addInterview,
+      deleteInterview,
       signOut,
       dialog,
       openDialog: setDialog,
       closeDialog: () => setDialog(null),
     }),
-    [jobs, candidates, loading, error, user, setStage, setJobStatus, addJob, addCandidate, addNote, deleteCandidate, signOut, dialog],
+    [
+      jobs, candidates, interviews, loading, error, aiConfigured, user, setStage, setJobStatus, updateJobRequirements, addJob,
+      addCandidate, addNote, deleteCandidate, uploadResume, downloadResume, importResume, screenCandidate, moveToJob,
+      addInterview, deleteInterview, signOut, dialog,
+    ],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
@@ -368,13 +662,15 @@ export function applicantCount(candidates: Candidate[], jobId: string) {
 }
 
 /** KPI row — computed from real rows when live, demo numbers otherwise. */
-export function workspaceKpis(candidates: Candidate[], jobs: Job[], live: boolean): DKpi[] {
+export function workspaceKpis(candidates: Candidate[], jobs: Job[], live: boolean, interviews: Interview[] = []): DKpi[] {
   if (!live) return demoKpis;
   const avg = candidates.length ? Math.round(candidates.reduce((s, c) => s + c.score, 0) / candidates.length) : 0;
+  const now = Date.now();
+  const upcoming = interviews.filter((i) => new Date(i.startsAt).getTime() >= now).length;
   return [
     { label: { tr: "Açık ilanlar", en: "Open roles" }, value: String(jobs.filter((j) => j.status === "open" || j.status === "interviewing").length), icon: "briefcase" },
     { label: { tr: "Adaylar", en: "Candidates" }, value: String(candidates.length), icon: "users" },
-    { label: { tr: "Mülakat aşamasında", en: "In interview" }, value: String(candidates.filter((c) => c.stage === "interview").length), icon: "calendar-check" },
+    { label: { tr: "Yaklaşan mülakatlar", en: "Upcoming interviews" }, value: String(upcoming), icon: "calendar-check" },
     { label: { tr: "Ort. skor", en: "Avg score" }, value: String(avg), icon: "sparkles" },
   ];
 }

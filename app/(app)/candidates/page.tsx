@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Search, Plus, X } from "lucide-react";
+import { Search, Plus, X, FileUp } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreBadge } from "@/components/app/score";
 import { CandidateDrawer } from "@/components/app/candidate-drawer";
@@ -53,8 +53,14 @@ function CandidatesView() {
               </p>
             </div>
             <button
-              onClick={() => openDialog("candidate")}
-              className="ml-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+              onClick={() => openDialog({ type: "import" })}
+              className="ml-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-[13px] font-semibold text-foreground shadow-pill transition-colors hover:bg-muted"
+            >
+              <FileUp className="h-4 w-4 text-primary" />
+              {lang === "tr" ? "CV'leri içe aktar" : "Import CVs"}
+            </button>            <button
+              onClick={() => openDialog({ type: "candidate" })}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
             >
               <Plus className="h-4 w-4" />
               {lang === "tr" ? "Aday ekle" : "Add candidate"}
