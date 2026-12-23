@@ -33,7 +33,6 @@ export const ui = {
     authConfirmFailed: "Onay linki geçersiz ya da süresi dolmuş. Tekrar giriş yapmayı dene.",
     authGeneric: "Bir şeyler ters gitti. Lütfen tekrar dene.",
     passwordHint: "En az 6 karakter",
-    continueWithGoogle: "Google ile devam et",
     authOAuthFailed: "Google ile giriş tamamlanamadı. Lütfen tekrar deneyin.",
     // dashboard chrome
     search: "Ara…",
@@ -84,7 +83,6 @@ export const ui = {
     authConfirmFailed: "That confirmation link is invalid or expired. Try signing in again.",
     authGeneric: "Something went wrong. Please try again.",
     passwordHint: "At least 6 characters",
-    continueWithGoogle: "Continue with Google",
     authOAuthFailed: "Google sign-in didn't complete. Please try again.",
     search: "Search…",
     recentActivity: "Recent activity",

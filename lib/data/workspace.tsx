@@ -149,12 +149,29 @@ const safeName = (name: string) =>
     .replace(/_+/g, "_")
     .slice(-120);
 
+/** Supabase returns at most 1000 rows per request; read every page so nothing is silently cut off. */
+async function fetchAllCandidates(supabase: ReturnType<typeof createClient>) {
+  const size = 1000;
+  const rows: CandidateRow[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await supabase
+      .from("candidates")
+      .select("*")
+      .order("score", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + size - 1);
+    if (error) return { data: null, error } as const;
+    rows.push(...(data as CandidateRow[]));
+    if (data.length < size) return { data: rows, error: null } as const;
+  }
+}
+
 async function fetchWorkspace() {
   const supabase = createClient();
   const load = () =>
     Promise.all([
       supabase.from("jobs").select("*").order("opened_at", { ascending: false }),
-      supabase.from("candidates").select("*").order("score", { ascending: false }),
+      fetchAllCandidates(supabase),
       supabase.from("interviews").select("*").order("starts_at", { ascending: true }),
     ]);
 

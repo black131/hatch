@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
@@ -10,14 +10,12 @@ import { Logo } from "@/components/ui/logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { LanguageToggle } from "@/components/ui/language-toggle";
-import { GOOGLE_CLIENT_ID, isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
-import { GoogleSignInButton } from "@/components/auth/google-button";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 
 /**
  * Login / signup. With Supabase keys in .env.local this does real email +
- * password auth, plus "Continue with Google" once that provider is enabled in
- * Supabase; without keys it falls back to the DEMO BYPASS (submitting just
+ * password auth; without keys it falls back to the DEMO BYPASS (submitting just
  * drops you into the live demo dashboard).
  */
 export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
@@ -29,56 +27,10 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
     searchParams.get("error") === "confirm" ? ui.authConfirmFailed : searchParams.get("error") === "oauth" ? ui.authOAuthFailed : null,
   );
   const [notice, setNotice] = useState<string | null>(null);
-  const [googleEnabled, setGoogleEnabled] = useState(false);
 
   const next = searchParams.get("next");
   const target = next?.startsWith("/") ? next : "/dashboard";
   const callbackUrl = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`;
-
-  // Only offer Google when it's switched on in Supabase (Auth → Providers).
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let cancelled = false;
-    fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((s) => {
-        if (!cancelled && s?.external?.google) setGoogleEnabled(true);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  /** Google's own button returned an ID token — exchange it for a Supabase session. */
-  async function signInWithGoogleToken(idToken: string, nonce: string) {
-    setError(null);
-    setNotice(null);
-    setLoading(true);
-    const { error } = await createClient().auth.signInWithIdToken({ provider: "google", token: idToken, nonce });
-    if (error) {
-      setError(error.message || ui.authOAuthFailed);
-      setLoading(false);
-      return;
-    }
-    router.replace(target);
-    router.refresh();
-  }
-
-  /** Fallback when no client ID is configured: Supabase-hosted OAuth redirect. */
-  async function signInWithGoogle() {
-    setError(null);
-    setNotice(null);
-    setLoading(true);
-    const { error } = await createClient().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: callbackUrl() },
-    });
-    if (error) {
-      setError(error.message || ui.authGeneric);
-      setLoading(false);
-    }
-  }
 
   function enter(e?: React.FormEvent) {
     e?.preventDefault();
@@ -191,44 +143,6 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
             </h2>
           </div>
 
-          {/* Social (decorative, demo only — no OAuth providers are wired) */}
-          {!isSupabaseConfigured && (
-          <>
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="outline" onClick={enter} className="gap-2">
-              <GoogleGlyph /> Google
-            </Button>
-            <Button variant="outline" onClick={enter} className="gap-2">
-              <GithubGlyph /> GitHub
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            {ui.orContinueWith} {ui.email.toLowerCase()}
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          </>
-          )}
-
-          {isSupabaseConfigured && googleEnabled && (
-          <>
-          {GOOGLE_CLIENT_ID ? (
-            <GoogleSignInButton clientId={GOOGLE_CLIENT_ID} lang={lang} mode={mode} onCredential={signInWithGoogleToken} />
-          ) : (
-            <Button variant="outline" onClick={signInWithGoogle} disabled={loading} className="w-full gap-2">
-              <GoogleGlyph /> {ui.continueWithGoogle}
-            </Button>
-          )}
-
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            {ui.orContinueWith} {ui.email.toLowerCase()}
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          </>
-          )}
-
           <form onSubmit={submit} className="space-y-4">
             {!isLogin && (
               <div className="space-y-1.5">
@@ -289,24 +203,5 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
         </div>
       </section>
     </div>
-  );
-}
-
-function GithubGlyph() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.5.5.09.66-.22.66-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.74c0 .27.16.58.67.48A10 10 0 0 0 22 12c0-5.52-4.48-10-10-10Z" />
-    </svg>
-  );
-}
-
-function GoogleGlyph() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
-      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1Z" />
-      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z" />
-      <path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9l3.66-2.84Z" />
-      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.05l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38Z" />
-    </svg>
   );
 }

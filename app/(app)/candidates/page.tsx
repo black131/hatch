@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Search, Plus, X, FileUp } from "lucide-react";
+import { Search, Plus, X, FileUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreBadge } from "@/components/app/score";
 import { CandidateDrawer } from "@/components/app/candidate-drawer";
@@ -12,6 +12,8 @@ import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
 import { useWorkspace } from "@/lib/data/workspace";
 import { STAGES, STAGE_META, SOURCE_META, type Stage } from "@/lib/demo/data";
+
+const PAGE_SIZE = 25;
 
 export default function CandidatesPage() {
   return (
@@ -30,6 +32,7 @@ function CandidatesView() {
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<Stage | "all">("all");
+  const [page, setPage] = useState(1);
 
   const selectedCandidate = rows.find((c) => c.id === selected) ?? null;
 
@@ -40,6 +43,10 @@ function CandidatesView() {
     .filter((c) => !query || c.name.toLowerCase().includes(query.toLowerCase()) || c.role.toLowerCase().includes(query.toLowerCase()))
     .sort((a, b) => b.score - a.score);
 
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const visible = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+
   return (
     <div className="mx-auto max-w-[1500px] animate-fade-in">
       <div className={cn("grid gap-6", selectedCandidate ? "xl:grid-cols-[1fr_360px]" : "grid-cols-1")}>
@@ -49,7 +56,7 @@ function CandidatesView() {
             <div>
               <h1 className="font-display text-2xl font-bold tracking-tight">{lang === "tr" ? "Adaylar" : "Candidates"}</h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {lang === "tr" ? "AI uyum skoruna göre sıralanmış tüm adaylar." : "Every candidate, ranked by AI match score."}
+                {lang === "tr" ? "Yapay zekâ uyum puanına göre sıralanmış tüm adaylar." : "Every candidate, ranked by AI match score."}
               </p>
             </div>
             <button
@@ -84,7 +91,7 @@ function CandidatesView() {
           {/* Stage filter chips */}
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => setStageFilter("all")}
+              onClick={() => { setStageFilter("all"); setPage(1); }}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
                 stageFilter === "all" ? "border-primary/40 bg-primary/[0.06] text-primary" : "border-border bg-card text-foreground/70 hover:bg-muted",
@@ -99,7 +106,7 @@ function CandidatesView() {
               return (
                 <button
                   key={s}
-                  onClick={() => setStageFilter(s)}
+                  onClick={() => { setStageFilter(s); setPage(1); }}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
                     stageFilter === s ? "border-primary/40 bg-primary/[0.06] text-primary" : "border-border bg-card text-foreground/70 hover:bg-muted",
@@ -120,7 +127,7 @@ function CandidatesView() {
                 <Search className="h-4 w-4 text-muted-foreground" />
                 <input
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => { setQuery(e.target.value); setPage(1); }}
                   placeholder={lang === "tr" ? "İsme veya role göre ara…" : "Search name or role…"}
                   className="w-44 bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none sm:w-64"
                 />
@@ -133,14 +140,14 @@ function CandidatesView() {
                   <tr className="border-b border-border text-left">
                     <th className="label-mono py-2.5 pl-4 font-medium text-muted-foreground">{lang === "tr" ? "Aday" : "Candidate"}</th>
                     <th className="label-mono py-2.5 font-medium text-muted-foreground">{lang === "tr" ? "Rol" : "Role"}</th>
-                    <th className="label-mono py-2.5 text-center font-medium text-muted-foreground">{lang === "tr" ? "AI uyum" : "AI match"}</th>
+                    <th className="label-mono py-2.5 text-center font-medium text-muted-foreground">{lang === "tr" ? "Puan" : "AI match"}</th>
                     <th className="label-mono py-2.5 font-medium text-muted-foreground">{lang === "tr" ? "Aşama" : "Stage"}</th>
                     <th className="label-mono py-2.5 font-medium text-muted-foreground">{lang === "tr" ? "Kaynak" : "Source"}</th>
                     <th className="label-mono py-2.5 pr-4 text-right font-medium text-muted-foreground">{lang === "tr" ? "Tarih" : "Applied"}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((c) => {
+                  {visible.map((c) => {
                     const meta = STAGE_META[c.stage];
                     return (
                       <tr
@@ -187,6 +194,34 @@ function CandidatesView() {
                 </tbody>
               </table>
             </div>
+            {filtered.length > PAGE_SIZE && (
+              <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-[12.5px] text-muted-foreground">
+                <span className="tnum">
+                  {lang === "tr"
+                    ? `${filtered.length} adaydan ${(current - 1) * PAGE_SIZE + 1}-${Math.min(current * PAGE_SIZE, filtered.length)} arası`
+                    : `${(current - 1) * PAGE_SIZE + 1}-${Math.min(current * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setPage(current - 1)}
+                    disabled={current === 1}
+                    aria-label={lang === "tr" ? "Önceki sayfa" : "Previous page"}
+                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-border bg-card hover:bg-muted disabled:cursor-default disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="tnum px-1">{current} / {pages}</span>
+                  <button
+                    onClick={() => setPage(current + 1)}
+                    disabled={current === pages}
+                    aria-label={lang === "tr" ? "Sonraki sayfa" : "Next page"}
+                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-border bg-card hover:bg-muted disabled:cursor-default disabled:opacity-40"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
