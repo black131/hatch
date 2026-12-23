@@ -136,6 +136,11 @@ function ProfileForm({ initial, onSaved }: { initial: CompanyProfile; onSaved?: 
             placeholder={tr ? "Adaylara kendinizi tanıtın: ne yapıyorsunuz, nasıl bir ekipsiniz, neden sizinle çalışmalılar?" : "Tell candidates who you are, what you do and why they should join."}
             className="flex w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          <p className="text-xs text-muted-foreground">
+            {tr
+              ? "KVKK başvuruları için ayrı bir satıra “İletişim: info@sirketiniz.com” yazın. Adres aydınlatma metninde ve sayfa altında görünür."
+              : "For KVKK requests, add a line “Contact: info@yourcompany.com”. It appears in the privacy notice and the page footer."}
+          </p>
         </div>
       </div>
       {error && (
