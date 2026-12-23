@@ -165,9 +165,9 @@ export const appConfig: AppConfig = {
     {
       label: { tr: "Çalışma alanı", en: "Workspace" },
       items: [
-        { label: { tr: "Kariyer sayfası", en: "Careers page" }, href: "/careers", icon: "globe", muted: true },
+        { label: { tr: "Kariyer sayfası", en: "Careers page" }, href: "/careers", icon: "globe" },
         { label: { tr: "Ekip", en: "Team" }, href: "/team", icon: "user-plus", muted: true },
-        { label: { tr: "Analitik", en: "Analytics" }, href: "/analytics", icon: "chart-no-axes-column", muted: true },
+        { label: { tr: "Analitik", en: "Analytics" }, href: "/analytics", icon: "chart-no-axes-column" },
         { label: { tr: "Entegrasyonlar", en: "Integrations" }, href: "/settings", icon: "plug" },
       ],
     },
@@ -178,6 +178,8 @@ export const appConfig: AppConfig = {
     { label: { tr: "Adaylar", en: "Candidates" }, href: "/candidates", icon: "users" },
     { label: { tr: "İlanlar", en: "Jobs" }, href: "/jobs", icon: "briefcase" },
     { label: { tr: "Mülakatlar", en: "Interviews" }, href: "/interviews", icon: "calendar-check" },
+    { label: { tr: "Kariyer sayfası", en: "Careers page" }, href: "/careers", icon: "globe" },
+    { label: { tr: "Analitik", en: "Analytics" }, href: "/analytics", icon: "chart-no-axes-column" },
     { label: { tr: "Ayarlar", en: "Settings" }, href: "/settings", icon: "settings" },
   ],
 

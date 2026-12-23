@@ -15,21 +15,21 @@ import { DEFAULT_LANG } from "@/lib/i18n/config";
 // handles every number: match scores, dates, counts.
 const sans = Schibsted_Grotesk({
   variable: "--font-sans-app",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   display: "swap",
   weight: ["400", "500", "600", "700", "800"],
 });
 
 const display = Schibsted_Grotesk({
   variable: "--font-display-app",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   display: "swap",
   weight: ["600", "700", "800"],
 });
 
 const mono = JetBrains_Mono({
   variable: "--font-mono-app",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   display: "swap",
 });
 

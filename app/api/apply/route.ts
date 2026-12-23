@@ -1,0 +1,150 @@
+import { after, NextResponse, type NextRequest } from "next/server";
+import type { L } from "@/lib/i18n/config";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+import { DOCX_MIME, PDF_MIME, isAiConfigured, screenResume } from "@/lib/ai/screen";
+
+/**
+ * Public job application from the careers page (no sign-in). Creates the
+ * candidate in the role owner's workspace, stores the CV in their private
+ * folder and — after responding — has Gemini screen it against the open roles.
+ */
+
+const SOURCES = new Set(["careers", "linkedin", "kariyernet", "referral", "inbound", "agency", "other"]);
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MAX_BYTES = 10 * 1024 * 1024;
+
+// Best-effort burst limit per IP (per server instance).
+const recent = new Map<string, number[]>();
+function rateLimited(ip: string) {
+  const now = Date.now();
+  const hits = (recent.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
+  hits.push(now);
+  recent.set(ip, hits);
+  return hits.length > 8;
+}
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+const text = (f: FormData, key: string, max: number) => String(f.get(key) ?? "").trim().slice(0, max);
+const safeName = (name: string) => name.normalize("NFKD").replace(/[^\w.-]+/g, "_").replace(/_+/g, "_").slice(-120);
+const tr = (v: L | null | undefined) => v?.tr || v?.en || "";
+
+export async function POST(request: NextRequest) {
+  if (!isAdminConfigured()) return fail("not_configured", 503);
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (rateLimited(ip)) return fail("too_many", 429);
+
+  const form = await request.formData().catch(() => null);
+  if (!form) return fail("bad_request", 400);
+  // Honeypot: real people never fill this hidden field.
+  if (text(form, "company_website", 200)) return NextResponse.json({ ok: true });
+
+  const slug = text(form, "slug", 40);
+  const jobId = text(form, "jobId", 40);
+  const name = text(form, "name", 80);
+  const email = text(form, "email", 120).toLowerCase();
+  const phone = text(form, "phone", 30);
+  const linkedin = text(form, "linkedin", 200);
+  const note = text(form, "note", 1000);
+  const source = SOURCES.has(text(form, "source", 20)) ? text(form, "source", 20) : "careers";
+  const cv = form.get("cv");
+
+  if (name.length < 2) return fail("name", 422);
+  if (!EMAIL.test(email)) return fail("email", 422);
+  if (form.get("consent") !== "on") return fail("consent", 422);
+  if (!(cv instanceof File) || cv.size === 0) return fail("cv_missing", 422);
+  if (cv.size > MAX_BYTES) return fail("cv_too_large", 422);
+  const ext = cv.name.split(".").pop()?.toLowerCase();
+  const mime = ext === "pdf" ? PDF_MIME : ext === "docx" ? DOCX_MIME : null;
+  if (!mime) return fail("cv_type", 422);
+
+  const db = createAdminClient();
+  const { data: company } = await db.from("company_profiles").select("owner_id,name").eq("slug", slug).maybeSingle();
+  if (!company) return fail("not_found", 404);
+  const owner = company.owner_id as string;
+
+  const { data: job } = await db
+    .from("jobs")
+    .select("id,title,status")
+    .eq("id", jobId)
+    .eq("owner_id", owner)
+    .in("status", ["open", "interviewing"])
+    .maybeSingle();
+  if (!job) return fail("job_closed", 404);
+
+  const { count } = await db
+    .from("candidates")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", owner)
+    .eq("job_id", job.id)
+    .eq("email", email);
+  if ((count ?? 0) > 0) return fail("duplicate", 409);
+
+  const now = new Date().toISOString();
+  const { data: candidate, error } = await db
+    .from("candidates")
+    .insert({
+      owner_id: owner,
+      job_id: job.id,
+      name,
+      email,
+      phone,
+      linkedin,
+      role: job.title,
+      stage: "applied",
+      score: 0,
+      source,
+      consent_at: now,
+      notes: note ? [{ who: `${name} (aday)`, at: now, text: { tr: note, en: note } }] : [],
+    })
+    .select("id")
+    .single();
+  if (error || !candidate) return fail("server_error", 500);
+
+  const file = Buffer.from(await cv.arrayBuffer());
+  const path = `${owner}/${candidate.id}/${Date.now()}-${safeName(cv.name)}`;
+  const { error: uploadError } = await db.storage.from("resumes").upload(path, file, { contentType: mime, upsert: false });
+  if (uploadError) {
+    await db.from("candidates").delete().eq("id", candidate.id);
+    return fail("upload_failed", 500);
+  }
+  await db.from("candidates").update({ resume_path: path, resume_name: cv.name.slice(0, 200) }).eq("id", candidate.id);
+
+  if (isAiConfigured()) {
+    after(async () => {
+      const started = Date.now();
+      try {
+        const { data: jobs } = await db
+          .from("jobs")
+          .select("id,title,dept,location,requirements")
+          .eq("owner_id", owner)
+          .neq("status", "closed");
+        const result = await screenResume(
+          file,
+          mime,
+          (jobs ?? []).map((j) => ({ id: j.id, title: j.title, dept: tr(j.dept as L), location: tr(j.location as L), requirements: j.requirements ?? "" })),
+        );
+        const own = result.matches.find((m) => m.job_id === job.id) ?? result.matches[0];
+        const { error: saveError } = await db
+          .from("candidates")
+          .update({
+            score: own?.score ?? 0,
+            summary: result.summary,
+            skills: result.skills,
+            location: result.candidate.location,
+            experience: result.candidate.experience,
+            ai_status: "done",
+            ai_scored_at: new Date().toISOString(),
+            ai_matches: result.matches,
+          })
+          .eq("id", candidate.id);
+        if (saveError) throw saveError;
+        console.info(`[apply] AI screening done for ${candidate.id} in ${Date.now() - started} ms`);
+      } catch (e) {
+        console.error(`[apply] AI screening failed for ${candidate.id} after ${Date.now() - started} ms:`, e instanceof Error ? e.message : e);
+        await db.from("candidates").update({ ai_status: "error" }).eq("id", candidate.id);
+      }
+    });
+  }
+
+  return NextResponse.json({ ok: true });
+}

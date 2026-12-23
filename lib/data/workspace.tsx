@@ -37,6 +37,7 @@ interface JobRow {
   status: Job["status"];
   opened_at: string;
   requirements: string | null;
+  description?: string | null;
 }
 
 interface CandidateRow {
@@ -56,6 +57,9 @@ interface CandidateRow {
   notes: NonNullable<Candidate["notes"]>;
   resume_path?: string | null;
   resume_name?: string | null;
+  phone?: string | null;
+  linkedin?: string | null;
+  consent_at?: string | null;
   ai_status?: Candidate["aiStatus"];
   ai_matches?: AiMatch[];
 }
@@ -93,6 +97,7 @@ const toJob = (r: JobRow): Job => ({
   status: r.status,
   openedAt: r.opened_at,
   requirements: r.requirements ?? "",
+  description: r.description ?? "",
 });
 
 const toCandidate = (r: CandidateRow): Candidate => ({
@@ -112,6 +117,9 @@ const toCandidate = (r: CandidateRow): Candidate => ({
   notes: r.notes ?? [],
   resumePath: r.resume_path ?? null,
   resumeName: r.resume_name ?? null,
+  phone: r.phone ?? "",
+  linkedin: r.linkedin ?? "",
+  consentAt: r.consent_at ?? null,
   aiStatus: r.ai_status ?? "none",
   aiMatches: r.ai_matches ?? [],
 });
@@ -197,6 +205,14 @@ async function apiError(res: Response, lang: "tr" | "en") {
   }
 }
 
+/** The public careers page profile (one per account). */
+export interface CompanyProfile {
+  slug: string;
+  name: string;
+  about: string;
+  website: string;
+}
+
 export interface WorkspaceUser {
   id: string;
   name: string;
@@ -211,6 +227,7 @@ export interface NewJobInput {
   type: string;
   status: Job["status"];
   requirements: string;
+  description: string;
 }
 
 export interface NewCandidateInput {
@@ -238,7 +255,7 @@ export type Dialog =
   | { type: "job" }
   | { type: "candidate" }
   | { type: "import" }
-  | { type: "criteria"; jobId: string }
+  | { type: "editJob"; jobId: string }
   | { type: "interview"; candidateId: string }
   | null;
 
@@ -253,7 +270,9 @@ interface WorkspaceValue {
   user: WorkspaceUser | null;
   setStage: (id: string, stage: Stage) => void;
   setJobStatus: (id: string, status: Job["status"]) => void;
-  updateJobRequirements: (id: string, requirements: string) => Promise<void>;
+  updateJobText: (id: string, text: { description: string; requirements: string }) => Promise<void>;
+  company: CompanyProfile | null;
+  saveCompany: (profile: CompanyProfile) => Promise<void>;
   addJob: (input: NewJobInput) => Promise<Job>;
   addCandidate: (input: NewCandidateInput) => Promise<Candidate>;
   addNote: (candidateId: string, text: string) => Promise<void>;
@@ -294,6 +313,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<WorkspaceUser | null>(isSupabaseConfigured ? null : DEMO_USER);
   const [aiConfigured, setAiConfigured] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [company, setCompany] = useState<CompanyProfile | null>(null);
 
   const lang = (): "tr" | "en" => (typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "tr");
 
@@ -321,6 +341,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         if (!cancelled) setAiConfigured(Boolean(s.configured));
       })
       .catch(() => {});
+
+    createClient()
+      .from("company_profiles")
+      .select("slug,name,about,website")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled && data) setCompany(data as CompanyProfile);
+      });
 
     fetchWorkspace()
       .then((ws) => {
@@ -392,13 +420,31 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  const updateJobRequirements = useCallback(async (id: string, requirements: string) => {
-    const value = requirements.trim();
+  const updateJobText = useCallback(async (id: string, text: { description: string; requirements: string }) => {
+    const patch = { description: text.description.trim(), requirements: text.requirements.trim() };
     if (isSupabaseConfigured) {
-      const { error } = await createClient().from("jobs").update({ requirements: value }).eq("id", id);
+      const { error } = await createClient().from("jobs").update(patch).eq("id", id);
       if (error) throw error;
     }
-    setJobs((rows) => rows.map((j) => (j.id === id ? { ...j, requirements: value } : j)));
+    setJobs((rows) => rows.map((j) => (j.id === id ? { ...j, ...patch } : j)));
+  }, []);
+
+  const saveCompany = useCallback(async (profile: CompanyProfile) => {
+    const clean = {
+      slug: profile.slug.trim().toLowerCase(),
+      name: profile.name.trim(),
+      about: profile.about.trim(),
+      website: profile.website.trim(),
+    };
+    if (isSupabaseConfigured) {
+      const { error } = await createClient().from("company_profiles").upsert(clean, { onConflict: "owner_id" });
+      if (error) {
+        if (error.code === "23505") throw new Error(lang() === "tr" ? "Bu adres başka bir şirket tarafından kullanılıyor." : "This address is already taken.");
+        if (error.code === "23514") throw new Error(lang() === "tr" ? "Adres 3–40 karakter olmalı; yalnızca küçük harf, rakam ve tire içermeli." : "The address must be 3–40 lowercase letters, digits or dashes.");
+        throw error;
+      }
+    }
+    setCompany(clean);
   }, []);
 
   const addJob = useCallback(async (input: NewJobInput) => {
@@ -409,6 +455,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       type: both(input.type.trim()),
       status: input.status,
       requirements: input.requirements.trim(),
+      description: input.description.trim(),
     };
     let job: Job;
     if (isSupabaseConfigured) {
@@ -622,7 +669,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       user,
       setStage,
       setJobStatus,
-      updateJobRequirements,
+      updateJobText,
+      company,
+      saveCompany,
       addJob,
       addCandidate,
       addNote,
@@ -640,7 +689,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       closeDialog: () => setDialog(null),
     }),
     [
-      jobs, candidates, interviews, loading, error, aiConfigured, user, setStage, setJobStatus, updateJobRequirements, addJob,
+      jobs, candidates, interviews, loading, error, aiConfigured, user, setStage, setJobStatus, updateJobText, company, saveCompany, addJob,
       addCandidate, addNote, deleteCandidate, uploadResume, downloadResume, importResume, screenCandidate, moveToJob,
       addInterview, deleteInterview, signOut, dialog,
     ],

@@ -26,9 +26,11 @@ export const STAGE_META: Record<Stage, { label: L; color: string }> = {
 export const SOURCE_META: Record<string, L> = {
   careers: { tr: "Kariyer sayfası", en: "Careers page" },
   linkedin: { tr: "LinkedIn", en: "LinkedIn" },
+  kariyernet: { tr: "Kariyer.net", en: "Kariyer.net" },
   referral: { tr: "Referans", en: "Referral" },
   inbound: { tr: "Doğrudan", en: "Inbound" },
   agency: { tr: "Ajans", en: "Agency" },
+  other: { tr: "Diğer", en: "Other" },
 };
 
 export interface SkillScore {
@@ -60,6 +62,11 @@ export interface Candidate {
   /** Storage path of the uploaded CV (private bucket), if any. */
   resumePath?: string | null;
   resumeName?: string | null;
+  /** Contact details from a careers-page application. */
+  phone?: string;
+  linkedin?: string;
+  /** When the applicant accepted the privacy notice (careers-page applications). */
+  consentAt?: string | null;
   /** Whether the score/skills came from the AI ("done") or the recruiter. */
   aiStatus?: "none" | "done" | "error";
   /** AI fit against every open role, best first. */
@@ -368,6 +375,8 @@ export interface Job {
   openedAt: string;
   /** Criteria the AI matches resumes against. */
   requirements?: string;
+  /** Public job ad text shown on the careers page. */
+  description?: string;
 }
 
 export const jobs: Job[] = [

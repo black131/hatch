@@ -35,8 +35,8 @@ export function WorkspaceDialogs() {
       return <NewCandidateDialog onClose={closeDialog} />;
     case "import":
       return <ImportResumesDialog onClose={closeDialog} />;
-    case "criteria":
-      return <CriteriaDialog jobId={dialog.jobId} onClose={closeDialog} />;
+    case "editJob":
+      return <EditJobDialog jobId={dialog.jobId} onClose={closeDialog} />;
     case "interview":
       return <InterviewDialog candidateId={dialog.candidateId} onClose={closeDialog} />;
     default:
@@ -75,6 +75,7 @@ function NewJobDialog({ onClose }: { onClose: () => void }) {
         type: String(f.get("type") ?? ""),
         status: String(f.get("status") ?? "open") as Job["status"],
         requirements: String(f.get("requirements") ?? ""),
+        description: String(f.get("description") ?? ""),
       });
       onClose();
     } catch (err) {
@@ -123,7 +124,17 @@ function NewJobDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="job-req">{tr ? "Aranan kriterler" : "Criteria"}</Label>
+          <Label htmlFor="job-desc">{tr ? "İlan metni (kariyer sayfasında görünür)" : "Job ad (shown on the careers page)"}</Label>
+          <textarea
+            id="job-desc"
+            name="description"
+            maxLength={4000}
+            className={textareaClass}
+            placeholder={tr ? "Rolün amacı, ekip, sorumluluklar ve neler sunduğunuz" : "What the role is about, the team, responsibilities and what you offer"}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="job-req">{tr ? "Aranan nitelikler" : "Criteria"}</Label>
           <textarea
             id="job-req"
             name="requirements"
@@ -147,13 +158,14 @@ function NewJobDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/* ── Edit a role's criteria ────────────────────────────────────────────────── */
+/* ── Edit a role's public ad text and AI criteria ─────────────────────────── */
 
-function CriteriaDialog({ jobId, onClose }: { jobId: string; onClose: () => void }) {
+function EditJobDialog({ jobId, onClose }: { jobId: string; onClose: () => void }) {
   const { lang } = useLang();
-  const { jobs, updateJobRequirements } = useWorkspace();
+  const { jobs, updateJobText } = useWorkspace();
   const job = jobs.find((j) => j.id === jobId);
-  const [value, setValue] = useState(job?.requirements ?? "");
+  const [description, setDescription] = useState(job?.description ?? "");
+  const [requirements, setRequirements] = useState(job?.requirements ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tr = lang === "tr";
@@ -164,7 +176,7 @@ function CriteriaDialog({ jobId, onClose }: { jobId: string; onClose: () => void
     setSaving(true);
     setError(null);
     try {
-      await updateJobRequirements(jobId, value);
+      await updateJobText(jobId, { description, requirements });
       onClose();
     } catch (err) {
       setError(errorText(err, tr ? "Kaydedilemedi." : "Couldn't save."));
@@ -173,13 +185,17 @@ function CriteriaDialog({ jobId, onClose }: { jobId: string; onClose: () => void
   }
 
   return (
-    <Modal
-      title={tr ? `Kriterler · ${job.title}` : `Criteria · ${job.title}`}
-      description={tr ? "AI, CV'leri bu ölçütlere göre puanlar. Ne kadar net yazarsanız eşleştirme o kadar isabetli olur." : "The AI scores CVs against these. The clearer they are, the better the matching."}
-      onClose={onClose}
-    >
+    <Modal title={tr ? `İlanı düzenle · ${job.title}` : `Edit role · ${job.title}`} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
-        <textarea value={value} onChange={(e) => setValue(e.target.value)} maxLength={2000} rows={7} className={textareaClass} autoFocus />
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-desc">{tr ? "İlan metni (kariyer sayfasında görünür)" : "Job ad (shown on the careers page)"}</Label>
+          <textarea id="edit-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={5} className={textareaClass} autoFocus />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-req">{tr ? "Aranan nitelikler (AI bu kriterlere göre puanlar)" : "Criteria (the AI scores against these)"}</Label>
+          <textarea id="edit-req" value={requirements} onChange={(e) => setRequirements(e.target.value)} maxLength={2000} rows={5} className={textareaClass} />
+          <p className="text-xs text-muted-foreground">{tr ? "Her kriteri noktalı virgülle ya da yeni satırla ayırın; kariyer sayfasında madde madde görünür." : "Separate criteria with semicolons or new lines; they show as a bullet list on the careers page."}</p>
+        </div>
         <FormError message={error} />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
@@ -194,7 +210,6 @@ function CriteriaDialog({ jobId, onClose }: { jobId: string; onClose: () => void
     </Modal>
   );
 }
-
 /* ── Add one candidate (optionally with a CV) ─────────────────────────────── */
 
 function NewCandidateDialog({ onClose }: { onClose: () => void }) {

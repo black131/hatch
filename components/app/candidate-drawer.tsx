@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { X, CalendarPlus, Mail, MapPin, Briefcase, Check, Trash2, Loader2, FileText, Download, Upload, Sparkles, ArrowRightLeft } from "lucide-react";
+import { X, CalendarPlus, Mail, MapPin, Briefcase, Check, Trash2, Loader2, FileText, Download, Upload, Sparkles, ArrowRightLeft, Phone, Link2, ShieldCheck } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { ScoreRing, SkillBar } from "@/components/app/score";
 import { useLang } from "@/components/i18n/language-provider";
@@ -128,7 +128,23 @@ export function CandidateDrawer({
           <span className="inline-flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-3.5 w-3.5" /> {candidate.location}</span>
           <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Briefcase className="h-3.5 w-3.5" /> {candidate.experience}</span>
           <span className="inline-flex items-center gap-1.5 truncate text-muted-foreground"><Mail className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{candidate.email}</span></span>
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground">{t(SOURCE_META[candidate.source])}</span>
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">{t(SOURCE_META[candidate.source] ?? SOURCE_META.other)}</span>
+          {candidate.phone && (
+            <a href={`tel:${candidate.phone}`} className="inline-flex items-center gap-1.5 truncate text-muted-foreground hover:text-foreground">
+              <Phone className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{candidate.phone}</span>
+            </a>
+          )}
+          {candidate.linkedin && /^https?:\/\//.test(candidate.linkedin) && (
+            <a href={candidate.linkedin} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 truncate text-primary hover:underline">
+              <Link2 className="h-3.5 w-3.5 shrink-0" /> LinkedIn
+            </a>
+          )}
+          {candidate.consentAt && (
+            <span className="col-span-2 inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success" />
+              {tr ? "Aydınlatma metni onaylandı" : "Privacy notice accepted"} · {formatDate(candidate.consentAt, { day: "2-digit", month: "short", year: "numeric" })}
+            </span>
+          )}
         </div>
 
         {/* AI résumé summary */}

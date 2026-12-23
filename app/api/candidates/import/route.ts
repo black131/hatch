@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   if (!mime) return jsonError("unsupported_file", 422);
   if (jobs.length === 0) return jsonError("no_open_roles", 409);
 
-  const source = ["careers", "linkedin", "referral", "inbound", "agency"].includes(body?.source ?? "") ? body!.source! : "inbound";
+  const source = ["careers", "linkedin", "kariyernet", "referral", "inbound", "agency", "other"].includes(body?.source ?? "") ? body!.source! : "inbound";
 
   try {
     const file = await downloadResume(supabase, path);

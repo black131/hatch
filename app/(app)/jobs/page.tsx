@@ -109,7 +109,7 @@ export default function JobsPage() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="label-mono text-muted-foreground">{lang === "tr" ? "Kriterler" : "Criteria"}</p>
                   <button
-                    onClick={() => openDialog({ type: "criteria", jobId: j.id })}
+                    onClick={() => openDialog({ type: "editJob", jobId: j.id })}
                     className="cursor-pointer text-[12px] font-medium text-primary hover:underline"
                   >
                     {j.requirements ? (lang === "tr" ? "Düzenle" : "Edit") : lang === "tr" ? "Ekle" : "Add"}
