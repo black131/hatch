@@ -204,6 +204,8 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? "E-posta gönderimi henüz bağlı değil (SMTP ayarı eksik)." : "Email sending isn't connected yet (SMTP settings missing).";
     case "no_email":
       return tr ? "Bu adayın geçerli bir e-posta adresi yok." : "This candidate has no valid email address.";
+    case "already_rejected":
+      return tr ? "Bu adaya ret e-postası zaten gönderilmiş." : "A rejection email was already sent to this candidate.";
     case "mail_failed":
       return tr ? `E-posta gönderilemedi: ${body.detail ?? ""}` : `Couldn't send the email: ${body.detail ?? ""}`;
     case "no_resume":

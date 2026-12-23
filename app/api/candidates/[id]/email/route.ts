@@ -36,6 +36,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { data: row, error } = await supabase.from("candidates").select("*").eq("id", id).single();
   if (error || !row) return fail("not_found", 404);
   if (!EMAIL.test(row.email ?? "")) return fail("no_email", 409);
+  // One rejection per candidate: a double click or a retry must not mail them twice.
+  if (body.kind === "reject" && row.rejected_at) return fail("already_rejected", 409);
 
   const { data: profile } = await supabase.from("company_profiles").select("name,about").maybeSingle();
   const company = profile?.name || appConfig.name;

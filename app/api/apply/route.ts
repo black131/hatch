@@ -56,6 +56,10 @@ export async function POST(request: NextRequest) {
   const ext = cv.name.split(".").pop()?.toLowerCase();
   const mime = ext === "pdf" ? PDF_MIME : ext === "docx" ? DOCX_MIME : null;
   if (!mime) return fail("cv_type", 422);
+  // The extension is user-supplied; check the file really starts like a PDF or a DOCX (zip).
+  const head = Buffer.from(await cv.slice(0, 1024).arrayBuffer());
+  const looksRight = mime === PDF_MIME ? head.toString("latin1").includes("%PDF") : head[0] === 0x50 && head[1] === 0x4b;
+  if (!looksRight) return fail("cv_type", 422);
 
   const db = createAdminClient();
   const { data: company } = await db.from("company_profiles").select("owner_id,name").eq("slug", slug).maybeSingle();
