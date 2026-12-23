@@ -60,6 +60,7 @@ interface CandidateRow {
   phone?: string | null;
   linkedin?: string | null;
   consent_at?: string | null;
+  rejected_at?: string | null;
   ai_status?: Candidate["aiStatus"];
   ai_matches?: AiMatch[];
 }
@@ -120,6 +121,7 @@ const toCandidate = (r: CandidateRow): Candidate => ({
   phone: r.phone ?? "",
   linkedin: r.linkedin ?? "",
   consentAt: r.consent_at ?? null,
+  rejectedAt: r.rejected_at ?? null,
   aiStatus: r.ai_status ?? "none",
   aiMatches: r.ai_matches ?? [],
 });
@@ -198,6 +200,12 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? "Yalnızca PDF ve DOCX desteklenir." : "Only PDF and DOCX are supported.";
     case "empty_resume":
       return tr ? "Dosyada okunabilir metin yok." : "The file has no readable text.";
+    case "mail_not_configured":
+      return tr ? "E-posta gönderimi henüz bağlı değil (SMTP ayarı eksik)." : "Email sending isn't connected yet (SMTP settings missing).";
+    case "no_email":
+      return tr ? "Bu adayın geçerli bir e-posta adresi yok." : "This candidate has no valid email address.";
+    case "mail_failed":
+      return tr ? `E-posta gönderilemedi: ${body.detail ?? ""}` : `Couldn't send the email: ${body.detail ?? ""}`;
     case "no_resume":
       return tr ? "Bu adayın CV'si yok." : "This candidate has no CV.";
     default:
@@ -281,6 +289,7 @@ interface WorkspaceValue {
   downloadResume: (candidate: Candidate) => Promise<void>;
   importResume: (file: File, source: Candidate["source"]) => Promise<Candidate>;
   screenCandidate: (id: string) => Promise<Candidate>;
+  emailCandidate: (id: string, input: { kind: "accept"; interviewId: string; extra?: string } | { kind: "reject"; extra?: string }) => Promise<Candidate>;
   moveToJob: (candidateId: string, jobId: string) => Promise<void>;
   addInterview: (input: NewInterviewInput) => Promise<Interview>;
   deleteInterview: (id: string) => Promise<void>;
@@ -597,6 +606,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [replaceCandidate],
   );
 
+  const emailCandidate = useCallback(
+    async (id: string, input: { kind: "accept"; interviewId: string; extra?: string } | { kind: "reject"; extra?: string }) => {
+      const res = await fetch(`/api/candidates/${id}/email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...input, lang: lang() }),
+      });
+      if (!res.ok) throw new Error(await apiError(res, lang()));
+      const { candidate } = (await res.json()) as { candidate: CandidateRow };
+      return replaceCandidate(candidate);
+    },
+    [replaceCandidate],
+  );
+
   /** Move a candidate to another role, carrying over the AI score for it. */
   const moveToJob = useCallback(
     async (candidateId: string, jobId: string) => {
@@ -680,6 +703,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       downloadResume,
       importResume,
       screenCandidate,
+      emailCandidate,
       moveToJob,
       addInterview,
       deleteInterview,
@@ -690,7 +714,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       jobs, candidates, interviews, loading, error, aiConfigured, user, setStage, setJobStatus, updateJobText, company, saveCompany, addJob,
-      addCandidate, addNote, deleteCandidate, uploadResume, downloadResume, importResume, screenCandidate, moveToJob,
+      addCandidate, addNote, deleteCandidate, uploadResume, downloadResume, importResume, screenCandidate, emailCandidate, moveToJob,
       addInterview, deleteInterview, signOut, dialog,
     ],
   );

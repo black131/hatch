@@ -1,0 +1,97 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import appConfig from "@/app.config";
+import { createClient } from "@/lib/supabase/server";
+import { isMailConfigured, mailSender, sendMail } from "@/lib/mail/send";
+import { acceptMail, rejectMail, type BuiltMail } from "@/lib/mail/templates";
+import type { Interview } from "@/lib/data/workspace";
+import type { Candidate } from "@/lib/demo/data";
+
+/**
+ * Send the candidate an accept (interview invite + calendar + Meet link) or a
+ * rejection email, then record it on the candidate so the team can see it.
+ */
+
+const Body = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("accept"), interviewId: z.string().uuid(), lang: z.enum(["tr", "en"]), extra: z.string().max(1000).optional() }),
+  z.object({ kind: z.literal("reject"), lang: z.enum(["tr", "en"]), extra: z.string().max(1000).optional() }),
+]);
+
+const fail = (error: string, status: number, detail?: string) => NextResponse.json({ error, detail }, { status });
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!isMailConfigured()) return fail("mail_not_configured", 503);
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return fail("unauthorized", 401);
+
+  const parsed = Body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return fail("bad_request", 400);
+  const body = parsed.data;
+  const { id } = await params;
+
+  const { data: row, error } = await supabase.from("candidates").select("*").eq("id", id).single();
+  if (error || !row) return fail("not_found", 404);
+  if (!EMAIL.test(row.email ?? "")) return fail("no_email", 409);
+
+  const { data: profile } = await supabase.from("company_profiles").select("name,about").maybeSingle();
+  const company = profile?.name || appConfig.name;
+  const contact = /İletişim:\s*(\S+@\S+)/.exec(profile?.about ?? "")?.[1];
+  const organizerName = (user.user_metadata?.full_name as string | undefined) || user.email || company;
+
+  let mail: BuiltMail;
+  let note: string;
+  const candidate = { id: row.id, name: row.name, email: row.email, role: row.role } as Candidate;
+
+  if (body.kind === "accept") {
+    const { data: iv } = await supabase.from("interviews").select("*").eq("id", body.interviewId).eq("candidate_id", id).single();
+    if (!iv) return fail("interview_not_found", 404);
+    const interview: Interview = {
+      id: iv.id,
+      candidateId: iv.candidate_id,
+      jobId: iv.job_id,
+      startsAt: iv.starts_at,
+      durationMin: iv.duration_min,
+      mode: iv.mode,
+      location: iv.location,
+      interviewer: iv.interviewer,
+      notes: iv.notes,
+    };
+    mail = acceptMail({
+      interview,
+      candidate,
+      organizer: { name: organizerName, email: mailSender() },
+      company,
+      lang: body.lang,
+      extra: body.extra,
+    });
+    note = body.lang === "tr" ? "Kabul e-postası gönderildi: görüşme daveti, takvim ve toplantı bağlantısı." : "Acceptance email sent: interview invite, calendar and meeting link.";
+  } else {
+    mail = rejectMail({ candidateName: row.name, role: row.role, company, organizer: organizerName, lang: body.lang, extra: body.extra });
+    note = body.lang === "tr" ? "Ret e-postası gönderildi." : "Rejection email sent.";
+  }
+
+  try {
+    await sendMail({ to: row.email, replyTo: contact || user.email || undefined, fromName: company, ...mail });
+  } catch (e) {
+    return fail("mail_failed", 502, e instanceof Error ? e.message : String(e));
+  }
+
+  const stageOrder = ["applied", "screening", "interview", "offer", "hired"];
+  const patch: Record<string, unknown> = {
+    notes: [...(row.notes ?? []), { who: organizerName, at: new Date().toISOString(), text: { tr: note, en: note } }],
+  };
+  if (body.kind === "accept" && stageOrder.indexOf(row.stage) < stageOrder.indexOf("interview")) patch.stage = "interview";
+  const { data: updated, error: updateError } = await supabase.from("candidates").update(patch).eq("id", id).select().single();
+  if (updateError) return fail("db_error", 500, updateError.message);
+
+  // rejected_at comes from migration 004; a database without it still gets the mail + note.
+  if (body.kind === "reject") {
+    const { data: withFlag } = await supabase.from("candidates").update({ rejected_at: new Date().toISOString() }).eq("id", id).select().single();
+    if (withFlag) return NextResponse.json({ candidate: withFlag });
+  }
+  return NextResponse.json({ candidate: updated });
+}

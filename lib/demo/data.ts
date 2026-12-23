@@ -67,6 +67,8 @@ export interface Candidate {
   linkedin?: string;
   /** When the applicant accepted the privacy notice (careers-page applications). */
   consentAt?: string | null;
+  /** Set when a rejection email went out. */
+  rejectedAt?: string | null;
   /** Whether the score/skills came from the AI ("done") or the recruiter. */
   aiStatus?: "none" | "done" | "error";
   /** AI fit against every open role, best first. */

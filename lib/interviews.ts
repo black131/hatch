@@ -20,6 +20,8 @@ interface InviteContext {
   organizer: { name: string; email: string };
   company: string;
   lang: "tr" | "en";
+  /** IANA zone to print times in (server-side mail); the browser's zone when unset. */
+  tz?: string;
 }
 
 const end = (i: Interview) => new Date(new Date(i.startsAt).getTime() + i.durationMin * 60_000);
@@ -27,17 +29,18 @@ const end = (i: Interview) => new Date(new Date(i.startsAt).getTime() + i.durati
 /** 20261223T091500Z */
 const utcStamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
-export function formatWhen(i: Interview, lang: "tr" | "en") {
+export function formatWhen(i: Interview, lang: "tr" | "en", tz?: string) {
   const start = new Date(i.startsAt);
   const date = new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", {
+    timeZone: tz,
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   }).format(start);
-  const time = (d: Date) => new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", { hour: "2-digit", minute: "2-digit" }).format(d);
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return `${date}, ${time(start)}–${time(end(i))} (${tz})`;
+  const time = (d: Date) => new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(d);
+  const zone = tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return `${date}, ${time(start)}–${time(end(i))} (${zone})`;
 }
 
 function title(ctx: InviteContext) {
@@ -58,7 +61,7 @@ function details(ctx: InviteContext) {
       ? `${ctx.company} bünyesindeki ${role} pozisyonu için sizinle görüşmek istiyoruz.`
       : `We'd like to meet you about the ${role} role at ${ctx.company}.`,
     "",
-    `${tr ? "Tarih" : "When"}: ${formatWhen(i, lang)}`,
+    `${tr ? "Tarih" : "When"}: ${formatWhen(i, lang, ctx.tz)}`,
     `${tr ? "Süre" : "Duration"}: ${i.durationMin} ${tr ? "dakika" : "minutes"}`,
     `${tr ? "Görüşme şekli" : "Format"}: ${MODE_LABEL[i.mode][lang]}`,
   ];

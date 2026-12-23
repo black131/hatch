@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CalendarPlus, CheckCircle2, Download, FileUp, Loader2, Mail, Sparkles, XCircle } from "lucide-react";
+import { CalendarPlus, CheckCircle2, Download, FileUp, Loader2, Mail, Send, Sparkles, Video, XCircle } from "lucide-react";
 import appConfig from "@/app.config";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -585,8 +585,22 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
             <Input id="int-interviewer" name="interviewer" maxLength={80} defaultValue={user?.name ?? ""} />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="int-location">{tr ? "Toplantı bağlantısı, adres veya telefon" : "Meeting link, address or phone"}</Label>
-            <Input id="int-location" name="location" maxLength={300} placeholder={tr ? "Örn. https://meet.google.com/… ya da ofis adresi" : "e.g. https://meet.google.com/… or office address"} />
+            <Label htmlFor="int-location">{tr ? "Meet bağlantısı, adres veya telefon" : "Meet link, address or phone"}</Label>
+            <div className="flex gap-2">
+              <Input id="int-location" name="location" maxLength={300} placeholder={tr ? "https://meet.google.com/… ya da ofis adresi" : "https://meet.google.com/… or office address"} />
+              <a
+                href="https://meet.google.com/new"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-[13px] font-medium text-primary hover:bg-primary/10"
+              >
+                <Video className="h-4 w-4" />
+                {tr ? "Meet oluştur" : "New Meet"}
+              </a>
+            </div>
+            <p className="text-[11.5px] text-muted-foreground">
+              {tr ? "“Meet oluştur” yeni bir toplantı açar; oradaki bağlantıyı kopyalayıp bu alana yapıştırın." : "“New Meet” opens a fresh meeting; copy its link into this field."}
+            </p>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="int-notes">{tr ? "Adaya not (davete eklenir)" : "Note for the candidate (added to the invite)"}</Label>
@@ -631,6 +645,7 @@ export function InviteActions({ interview, candidate, compact = false }: { inter
 
   return (
     <div className={compact ? "flex flex-wrap gap-1" : "space-y-2"}>
+      <SendAcceptEmail interview={interview} candidate={candidate} compact={compact} />
       <a href={googleCalendarUrl(ctx)} target="_blank" rel="noopener noreferrer" className={`${base} ${compact ? "text-primary hover:bg-primary/10" : ""}`}>
         <CalendarPlus className="h-4 w-4 shrink-0 text-primary" />
         {compact ? (
@@ -666,6 +681,134 @@ export function InviteActions({ interview, candidate, compact = false }: { inter
           </span>
         )}
       </button>
+    </div>
+  );
+}
+
+/** Sends the acceptance email: interview details, calendar invite attached, Meet link. */
+function SendAcceptEmail({ interview, candidate, compact }: { interview: Interview; candidate: Candidate; compact: boolean }) {
+  const { lang } = useLang();
+  const { emailCandidate, live } = useWorkspace();
+  const tr = lang === "tr";
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+  if (!live) return null;
+  if (!candidate.email)
+    return compact ? null : <p className="rounded-xl border border-border px-3 py-2.5 text-xs text-muted-foreground">{tr ? "Bu adayın e-postası yok, doğrudan gönderilemez." : "No email on file, can't send directly."}</p>;
+
+  async function send() {
+    setState("sending");
+    setError(null);
+    try {
+      await emailCandidate(candidate.id, { kind: "accept", interviewId: interview.id });
+      setState("sent");
+    } catch (err) {
+      setError(errorText(err, tr ? "E-posta gönderilemedi." : "Couldn't send the email."));
+      setState("idle");
+    }
+  }
+
+  const label =
+    state === "sent" ? (tr ? "Gönderildi ✓" : "Sent ✓") : tr ? (compact ? "Kabul e-postası gönder" : "Kabul e-postasını gönder") : compact ? "Send acceptance" : "Send acceptance email";
+
+  if (compact)
+    return (
+      <>
+        <button
+          type="button"
+          onClick={send}
+          disabled={state !== "idle"}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-primary px-2 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          {state === "sending" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          {label}
+        </button>
+        {error && <span role="alert" className="w-full text-[11.5px] text-destructive">{error}</span>}
+      </>
+    );
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={send}
+        disabled={state !== "idle"}
+        className="flex w-full cursor-pointer items-center gap-3 rounded-xl bg-primary px-3 py-3 text-left text-sm text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-70"
+      >
+        {state === "sending" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : state === "sent" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Send className="h-4 w-4 shrink-0" />}
+        <span>
+          <b>{label}</b>
+          <span className="block text-xs opacity-80">
+            {state === "sent"
+              ? tr
+                ? `${candidate.email} adresine gitti.`
+                : `Sent to ${candidate.email}.`
+              : tr
+                ? "Tarih, Meet bağlantısı ve takvim daveti (.ics) ekli e-posta adaya gider."
+                : "The candidate gets the details, Meet link and a calendar invite (.ics)."}
+          </span>
+        </span>
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Rejection: explain the default mail, add an optional line, send. */
+export function RejectPanel({ candidate, onDone }: { candidate: Candidate; onDone: () => void }) {
+  const { lang } = useLang();
+  const { emailCandidate, live } = useWorkspace();
+  const tr = lang === "tr";
+  const [extra, setExtra] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    setBusy(true);
+    setError(null);
+    try {
+      await emailCandidate(candidate.id, { kind: "reject", extra: extra.trim() || undefined });
+      onDone();
+    } catch (err) {
+      setError(errorText(err, tr ? "E-posta gönderilemedi." : "Couldn't send the email."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-destructive/30 bg-destructive/[0.04] p-3">
+      <p className="text-[12.5px] font-semibold">{tr ? `${candidate.name} adayına ret e-postası` : `Rejection email to ${candidate.name}`}</p>
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
+        {tr
+          ? "Nazik, standart bir ret metni gönderilir: teşekkür, kararın pozisyonun ihtiyaçlarına dayandığı ve ileride yeniden başvuru daveti. İsterseniz aşağıya kişisel bir cümle ekleyin."
+          : "A courteous standard rejection goes out: thanks, a decision based on the role's needs, and an invitation to apply again. Add a personal line below if you like."}
+      </p>
+      <textarea
+        value={extra}
+        onChange={(e) => setExtra(e.target.value)}
+        maxLength={500}
+        rows={2}
+        aria-label={tr ? "Ek cümle" : "Extra line"}
+        placeholder={tr ? "İsteğe bağlı: kişisel bir not" : "Optional personal note"}
+        className="w-full rounded-lg border border-input bg-card px-3 py-2 text-[12.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      {!live && <p className="text-[12px] text-warning-foreground">{tr ? "Demo modunda e-posta gönderilmez." : "Emails aren't sent in demo mode."}</p>}
+      {!candidate.email && <p className="text-[12px] text-warning-foreground">{tr ? "Bu adayın e-postası yok." : "No email on file."}</p>}
+      {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onDone}>
+          {tr ? "Vazgeç" : "Cancel"}
+        </Button>
+        <Button type="button" disabled={busy || !live || !candidate.email} onClick={send}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          {tr ? "Ret e-postasını gönder" : "Send rejection"}
+        </Button>
+      </div>
     </div>
   );
 }

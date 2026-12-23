@@ -8,7 +8,7 @@ import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
 import { useWorkspace } from "@/lib/data/workspace";
 import { formatWhen } from "@/lib/interviews";
-import { InviteActions } from "@/components/app/workspace-dialogs";
+import { InviteActions, RejectPanel } from "@/components/app/workspace-dialogs";
 import { STAGE_META, SOURCE_META, STAGES, type Candidate, type Stage } from "@/lib/demo/data";
 
 /**
@@ -39,6 +39,7 @@ export function CandidateDrawer({
       : undefined;
   const stageIdx = STAGES.indexOf(candidate.stage);
   const tr = lang === "tr";
+  const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"note" | "delete" | "upload" | "download" | "screen" | "move" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -339,6 +340,13 @@ export function CandidateDrawer({
           </p>
         )}
 
+        {candidate.rejectedAt && (
+          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12.5px] font-medium text-destructive">
+            {tr ? "Ret e-postası gönderildi" : "Rejection sent"} · {formatDate(candidate.rejectedAt, { day: "2-digit", month: "short" })}
+          </p>
+        )}
+        {rejecting && <RejectPanel candidate={candidate} onDone={() => setRejecting(false)} />}
+
         {/* Actions */}
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -359,6 +367,15 @@ export function CandidateDrawer({
             {tr ? "İlerlet" : "Advance"}
           </button>
         </div>
+        {!rejecting && !candidate.rejectedAt && (
+          <button
+            onClick={() => setRejecting(true)}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border py-2 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            <Mail className="h-3.5 w-3.5" />
+            {tr ? "Adayı reddet · e-posta gönder" : "Reject · send email"}
+          </button>
+        )}
         <button
           onClick={remove}
           disabled={busy !== null}
