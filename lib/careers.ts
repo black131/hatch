@@ -1,6 +1,7 @@
 import "server-only";
 import type { L } from "@/lib/i18n/config";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+import { webUrl } from "@/lib/links";
 
 /** Server-side reads for the public careers pages (service role, owner-filtered). */
 
@@ -56,7 +57,7 @@ export async function getCareers(slug: string) {
     .eq("owner_id", row.owner_id)
     .in("status", PUBLIC_STATUSES)
     .order("opened_at", { ascending: false });
-  const company: PublicCompany = { slug: row.slug, name: row.name, about: row.about, website: row.website };
+  const company: PublicCompany = { slug: row.slug, name: row.name, about: row.about, website: webUrl(row.website ?? "") };
   const samples = await sampleStamp(row.owner_id);
   return { company, jobs: (jobs ?? []).filter((j) => j.created_at !== samples).map(toJob) };
 }
@@ -72,7 +73,7 @@ export async function getCareersJob(slug: string, jobId: string) {
     .in("status", PUBLIC_STATUSES)
     .maybeSingle();
   if (!job || job.created_at === (await sampleStamp(row.owner_id))) return null;
-  const company: PublicCompany = { slug: row.slug, name: row.name, about: row.about, website: row.website };
+  const company: PublicCompany = { slug: row.slug, name: row.name, about: row.about, website: webUrl(row.website ?? "") };
   return { company, job: toJob(job) };
 }
 

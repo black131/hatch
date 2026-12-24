@@ -9,6 +9,7 @@ import { Input, Label } from "@/components/ui/input";
 import { useLang } from "@/components/i18n/language-provider";
 import { useWorkspace, type Interview } from "@/lib/data/workspace";
 import { downloadIcs, formatWhen, googleCalendarUrl, mailtoUrl, MODE_LABEL, wasInvited } from "@/lib/interviews";
+import { meetingUrl } from "@/lib/links";
 import { isUnscored } from "@/lib/utils";
 import { SOURCE_META, type Candidate, type Job } from "@/lib/demo/data";
 
@@ -162,9 +163,12 @@ function NewJobDialog({ onClose }: { onClose: () => void }) {
 /* ── Edit a role's public ad text and AI criteria ─────────────────────────── */
 
 function EditJobDialog({ jobId, onClose }: { jobId: string; onClose: () => void }) {
-  const { lang } = useLang();
-  const { jobs, updateJobText } = useWorkspace();
+  const { lang, t } = useLang();
+  const { jobs, updateJob } = useWorkspace();
   const job = jobs.find((j) => j.id === jobId);
+  const [title, setTitle] = useState(job?.title ?? "");
+  const [dept, setDept] = useState(job ? t(job.dept) : "");
+  const [location, setLocation] = useState(job ? t(job.location) : "");
   const [description, setDescription] = useState(job?.description ?? "");
   const [requirements, setRequirements] = useState(job?.requirements ?? "");
   const [saving, setSaving] = useState(false);
@@ -177,7 +181,7 @@ function EditJobDialog({ jobId, onClose }: { jobId: string; onClose: () => void 
     setSaving(true);
     setError(null);
     try {
-      await updateJobText(jobId, { description, requirements });
+      await updateJob(jobId, { title, dept, location, description, requirements });
       onClose();
     } catch (err) {
       setError(errorText(err, tr ? "Kaydedilemedi." : "Couldn't save."));
@@ -189,8 +193,22 @@ function EditJobDialog({ jobId, onClose }: { jobId: string; onClose: () => void 
     <Modal title={tr ? `İlanı düzenle · ${job.title}` : `Edit role · ${job.title}`} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <div className="space-y-1.5">
+          <Label htmlFor="edit-title">{tr ? "Pozisyon adı" : "Job title"}</Label>
+          <Input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} required pattern=".*\S.*" maxLength={120} autoFocus />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-dept">{tr ? "Departman" : "Department"}</Label>
+            <Input id="edit-dept" value={dept} onChange={(e) => setDept(e.target.value)} required maxLength={60} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-location">{tr ? "Lokasyon" : "Location"}</Label>
+            <Input id="edit-location" value={location} onChange={(e) => setLocation(e.target.value)} required maxLength={60} />
+          </div>
+        </div>
+        <div className="space-y-1.5">
           <Label htmlFor="edit-desc">{tr ? "İlan metni (kariyer sayfasında görünür)" : "Job ad (shown on the careers page)"}</Label>
-          <textarea id="edit-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={5} className={textareaClass} autoFocus />
+          <textarea id="edit-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={5} className={textareaClass} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="edit-req">{tr ? "Aranan nitelikler (AI bu kriterlere göre puanlar)" : "Criteria (the AI scores against these)"}</Label>
@@ -515,8 +533,18 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
       return;
     }
     const mode = String(f.get("mode") ?? "online");
-    const where = String(f.get("location") ?? "").trim();
-    if (mode === "online" && !/^https?:\/\/\S+$/i.test(where)) {
+    let where = String(f.get("location") ?? "").trim();
+    if (start.getTime() < Date.now()) {
+      setError(tr ? "Seçtiğiniz tarih ve saat geçmişte kaldı. İleri bir zaman seçin." : "That date and time is in the past. Pick a later one.");
+      return;
+    }
+    const link = mode === "online" ? meetingUrl(where) : where;
+    if (link === null) {
+      setError(tr ? "Bu adres tek bir toplantıya ait değil, adayla farklı toplantılara düşersiniz. Meet'te açılan toplantının meet.google.com/abc-defg-hij biçimindeki bağlantısını kopyalayın." : "This address isn't one specific meeting, so you and the candidate would end up in different ones. Copy the link that looks like meet.google.com/abc-defg-hij.");
+      return;
+    }
+    if (mode === "online") where = link;
+    if (mode === "online" && !where) {
       setError(tr ? "Online görüşme için geçerli bir bağlantı gerekli. “Meet oluştur”a basıp bağlantıyı kopyalayın, sonra “Yapıştır”a basın." : "An online interview needs a valid link. Use “New Meet”, copy the link, then press “Paste”.");
       return;
     }
@@ -528,7 +556,7 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
         startsAt: start.toISOString(),
         durationMin: Number(f.get("duration") || 45),
         mode: String(f.get("mode") ?? "online") as Interview["mode"],
-        location: String(f.get("location") ?? ""),
+        location: where,
         interviewer: String(f.get("interviewer") ?? ""),
         notes: String(f.get("notes") ?? ""),
       });
@@ -602,7 +630,7 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
                   try {
                     const text = (await navigator.clipboard.readText()).trim();
                     const el = document.getElementById("int-location") as HTMLInputElement | null;
-                    if (el && text) el.value = text;
+                    if (el && text) el.value = meetingUrl(text) || text;
                   } catch {
                     /* clipboard blocked: the field can still be typed into */
                   }
@@ -652,7 +680,10 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
 export function InviteActions({ interview, candidate, compact = false }: { interview: Interview; candidate: Candidate; compact?: boolean }) {
   const { lang } = useLang();
   const { jobs, user, company } = useWorkspace();
+  const [now] = useState(() => Date.now());
   const tr = lang === "tr";
+  // Nothing to invite anyone to once the interview has started.
+  if (new Date(interview.startsAt).getTime() < now) return null;
   const ctx = {
     interview,
     candidate,

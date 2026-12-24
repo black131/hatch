@@ -136,8 +136,8 @@ export function CandidateDrawer({
 
         {/* Meta chips */}
         <div className="grid grid-cols-2 gap-2 text-[12.5px]">
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-3.5 w-3.5" /> {candidate.location}</span>
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Briefcase className="h-3.5 w-3.5" /> {candidate.experience}</span>
+          {candidate.location && <span className="inline-flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-3.5 w-3.5" /> {candidate.location}</span>}
+          {candidate.experience && <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Briefcase className="h-3.5 w-3.5" /> {candidate.experience}</span>}
           <span className="inline-flex items-center gap-1.5 truncate text-muted-foreground"><Mail className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{candidate.email}</span></span>
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">{t(SOURCE_META[candidate.source] ?? SOURCE_META.other)}</span>
           {candidate.phone && (

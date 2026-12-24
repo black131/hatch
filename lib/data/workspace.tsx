@@ -5,6 +5,7 @@ import type { L } from "@/lib/i18n/config";
 import { isUnscored } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
+import { webUrl } from "@/lib/links";
 import {
   candidates as demoCandidates,
   jobs as demoJobs,
@@ -232,6 +233,8 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? `${body.detail ?? "Bu aday"} bu ilanda zaten kayıtlı. Yeni CV'yi aday detayından yükleyin.` : `${body.detail ?? "This candidate"} is already in this role. Upload the new CV from their details.`;
     case "candidate_rejected":
       return tr ? "Bu aday reddedilmiş. Davet göndermek için önce reddi geri alın." : "This candidate was rejected. Undo that before sending an invite.";
+    case "interview_past":
+      return tr ? "Bu görüşmenin saati geçti, davet gönderilemez." : "This interview's time has passed, so no invite can be sent.";
     case "already_invited":
       return tr ? "Bu görüşme için davet zaten gönderilmiş." : "An invite for this interview was already sent.";
     case "no_open_roles":
@@ -295,6 +298,14 @@ export interface NewCandidateInput {
   summary: string;
 }
 
+export interface JobText {
+  title: string;
+  dept: string;
+  location: string;
+  description: string;
+  requirements: string;
+}
+
 export interface NewInterviewInput {
   candidateId: string;
   startsAt: string;
@@ -324,7 +335,7 @@ interface WorkspaceValue {
   user: WorkspaceUser | null;
   setStage: (id: string, stage: Stage) => void;
   setJobStatus: (id: string, status: Job["status"]) => void;
-  updateJobText: (id: string, text: { description: string; requirements: string }) => Promise<void>;
+  updateJob: (id: string, text: JobText) => Promise<void>;
   company: CompanyProfile | null;
   saveCompany: (profile: CompanyProfile) => Promise<void>;
   addJob: (input: NewJobInput) => Promise<Job>;
@@ -521,22 +532,40 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  const updateJobText = useCallback(async (id: string, text: { description: string; requirements: string }) => {
-    const patch = { description: text.description.trim(), requirements: text.requirements.trim() };
+  const updateJob = useCallback(async (id: string, text: JobText) => {
+    const old = jobs.find((j) => j.id === id);
+    // Text in one language replaces both, but an untouched sample keeps its translation.
+    const field = (value: string, was?: L) => (was && Object.values(was).includes(value.trim()) ? was : both(value.trim()));
+    const patch = {
+      title: text.title.trim(),
+      dept: field(text.dept, old?.dept),
+      location: field(text.location, old?.location),
+      description: text.description.trim(),
+      requirements: text.requirements.trim(),
+    };
+    const renamed = Boolean(old && old.title !== patch.title);
     if (isSupabaseConfigured) {
-      const { error } = await createClient().from("jobs").update(patch).eq("id", id);
+      const db = createClient();
+      const { error } = await db.from("jobs").update(patch).eq("id", id);
       if (error) throw error;
+      // Candidates carry the role's name; emails and invites print it.
+      if (renamed) {
+        const { error: roleError } = await db.from("candidates").update({ role: patch.title }).eq("job_id", id);
+        if (roleError) throw roleError;
+      }
     }
     setJobs((rows) => rows.map((j) => (j.id === id ? { ...j, ...patch } : j)));
-  }, []);
+    if (renamed) setCandidates((rows) => rows.map((c) => (c.jobId === id ? { ...c, role: patch.title } : c)));
+  }, [jobs]);
 
   const saveCompany = useCallback(async (profile: CompanyProfile) => {
     const clean = {
       slug: profile.slug.trim().toLowerCase(),
       name: profile.name.trim(),
       about: profile.about.trim(),
-      website: profile.website.trim(),
+      website: webUrl(profile.website),
     };
+    if (profile.website.trim() && !clean.website) throw new Error(lang() === "tr" ? "Web sitesi adresi geçerli değil. Örnek: sirketiniz.com" : "That website address isn't valid. Example: yourcompany.com");
     if (isSupabaseConfigured) {
       const { error } = await createClient().from("company_profiles").upsert(clean, { onConflict: "owner_id" });
       if (error) {
@@ -842,7 +871,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       user,
       setStage,
       setJobStatus,
-      updateJobText,
+      updateJob,
       company,
       saveCompany,
       addJob,
@@ -865,7 +894,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       closeDialog: () => setDialog(null),
     }),
     [
-      jobs, candidates, interviews, loading, error, aiConfigured, user, setStage, setJobStatus, updateJobText, company, saveCompany, addJob,
+      jobs, candidates, interviews, loading, error, aiConfigured, user, setStage, setJobStatus, updateJob, company, saveCompany, addJob,
       addCandidate, addNote, deleteCandidate, setRejected, clearSamples, uploadResume, downloadResume, importResume, screenCandidate, emailCandidate, moveToJob,
       addInterview, deleteInterview, signOut, dialog,
     ],

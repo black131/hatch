@@ -492,7 +492,7 @@ export default function LandingPage() {
     pricingTitle: { tr: "Test sürecinde ücretsiz", en: "Free during the test phase" } as L,
     pricingSub: { tr: "Şimdilik ödeme sistemi yok. Geri bildirimlerinize göre fiyatı birlikte belirleyeceğiz.", en: "There is no payment system yet. We will set pricing together, based on your feedback." } as L,
     faqTitle: { tr: "Sıkça sorulanlar", en: "Frequently asked" } as L,
-    faqSub: { tr: "Aklına takılan başka bir şey varsa geri bildirim olarak ilet, birlikte yanıtlayalım.", en: "Anything else on your mind? Send it as feedback and we will answer together." } as L,
+    faqSub: { tr: "Başlamadan önce en çok merak edilenler.", en: "What people ask before they start." } as L,
     ctaTitle: { tr: "Bir sonraki işe alımını bugün başlat", en: "Start your next hire today" } as L,
     ctaSub: {
       tr: "Ücretsiz hesap aç, ilk ilanını yayınla ve gelen ilk başvuruyu puanla.",
@@ -753,7 +753,7 @@ export default function LandingPage() {
           </div>
           {/* A static mini-kanban illustration (the product preview) */}
           <div className="relative">
-            <div className="absolute -right-6 -top-6 -z-10 h-40 w-40 rounded-full bg-primary/10 blur-3xl" aria-hidden />
+            <div className="absolute right-0 -top-6 lg:-right-6 -z-10 h-40 w-40 rounded-full bg-primary/10 blur-3xl" aria-hidden />
             <ProductPreview />
           </div>
         </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CareersHome } from "@/components/careers/careers-ui";
 import { getCareers } from "@/lib/careers";
+import { splitAbout } from "@/lib/contact-line";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ kaynak?: string }> };
 
@@ -10,7 +11,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await getCareers(slug);
   if (!data) return { title: "Kariyer" };
   const title = `${data.company.name} · Kariyer`;
-  const description = data.company.about.slice(0, 200) || `${data.company.name} açık pozisyonları`;
+  const description = splitAbout(data.company.about).text.slice(0, 200) || `${data.company.name} açık pozisyonları`;
   return { title, description, openGraph: { title, description, type: "website" } };
 }
 

@@ -73,6 +73,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     };
     const invited = wasInvited({ notes: row.notes ?? [], email: row.email }, iv.id);
     if (body.kind === "accept" && invited) return fail("already_invited", 409);
+    if (body.kind === "accept" && new Date(iv.starts_at).getTime() < Date.now()) return fail("interview_past", 409);
     if (body.kind === "cancel" && !invited) return fail("not_invited", 409);
     const context = { interview, candidate, organizer: { name: organizerName, email: mailSender() }, company, lang: body.lang };
     mail = body.kind === "accept" ? acceptMail({ ...context, extra: body.extra }) : cancelMail(context);

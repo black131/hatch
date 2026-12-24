@@ -126,7 +126,7 @@ function ProfileForm({ initial, onSaved }: { initial: CompanyProfile; onSaved?: 
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="co-web">{tr ? "Web sitesi (isteğe bağlı)" : "Website (optional)"}</Label>
-          <Input id="co-web" type="url" maxLength={200} placeholder="https://" value={form.website} onChange={set("website")} />
+          <Input id="co-web" inputMode="url" maxLength={200} placeholder={tr ? "sirketiniz.com" : "yourcompany.com"} value={form.website} onChange={set("website")} />
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="co-about">{tr ? "Şirketiniz hakkında" : "About your company"}</Label>
@@ -202,7 +202,7 @@ export default function CareersSettingsPage() {
         <h1 className="font-display text-2xl font-bold tracking-tight">{tr ? "Kariyer sayfası" : "Careers page"}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           {tr
-            ? "İlanlarınızı herkese açık bir sayfada yayınlayın, linkleri LinkedIn ve Kariyer.net'te paylaşın; başvurular doğrudan pipeline'a düşsün."
+            ? "İlanlarınızı herkese açık bir sayfada yayınlayın, linkleri LinkedIn ve Kariyer.net'te paylaşın; başvurular doğrudan aday panonuza düşsün."
             : "Publish your roles on a public page, share the links on LinkedIn and Kariyer.net, and applications land straight in your pipeline."}
         </p>
       </div>

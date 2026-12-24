@@ -4,6 +4,7 @@ import type { L } from "@/lib/i18n/config";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { takePublicAiQuota } from "@/lib/ai/route-helpers";
 import { sampleStamp } from "@/lib/careers";
+import { webUrl } from "@/lib/links";
 import { DOCX_MIME, PDF_MIME, isAiConfigured, screenResume } from "@/lib/ai/screen";
 
 /**
@@ -49,7 +50,9 @@ export async function POST(request: NextRequest) {
   const name = text(form, "name", 80);
   const email = text(form, "email", 120).toLowerCase();
   const phone = text(form, "phone", 30);
-  const linkedin = text(form, "linkedin", 200);
+  const profile = text(form, "linkedin", 200).replace(/^@/, "");
+  // People type a full link, one without https://, or just their profile name.
+  const linkedin = webUrl(/^[\p{L}\p{N}-]+$/u.test(profile) ? `linkedin.com/in/${profile}` : profile);
   const note = text(form, "note", 1000);
   const source = SOURCES.has(text(form, "source", 20)) ? text(form, "source", 20) : "careers";
   const cv = form.get("cv");

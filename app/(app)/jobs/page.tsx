@@ -46,7 +46,7 @@ export default function JobsPage() {
       {/* Summary strip */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[
-          { label: { tr: "Açık ilanlar", en: "Open roles" }, value: String(activeJobs.length) },
+          { label: { tr: "Açık ilanlar", en: "Open roles" }, value: String(activeJobs.filter((j) => j.status !== "paused").length) },
           { label: { tr: "Toplam başvuru", en: "Total applicants" }, value: String(live ? candidates.length : candidates.length * 20 + 8) },
           { label: { tr: "Mülakatta", en: "In interview" }, value: String(jobs.filter((j) => j.status === "interviewing").length) },
           { label: { tr: "Ort. başvuru/ilan", en: "Avg per role" }, value: live ? (activeJobs.length ? (candidates.length / activeJobs.length).toFixed(1) : "0") : "49" },
@@ -57,6 +57,16 @@ export default function JobsPage() {
           </div>
         ))}
       </div>
+
+      {!loading && !error && jobs.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-border px-6 py-12 text-center">
+          <Briefcase className="mx-auto h-8 w-8 text-primary" />
+          <p className="mt-3 font-medium">{lang === "tr" ? "Henüz ilanınız yok" : "No roles yet"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {lang === "tr" ? "“İlan aç” ile ilk ilanınızı ekleyin; kariyer sayfanızda yayınlanır." : "Use “Post a role” to add your first one; it goes live on your careers page."}
+          </p>
+        </div>
+      )}
 
       {/* Job cards */}
       <div className="grid gap-4 lg:grid-cols-2">

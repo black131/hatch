@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Sidebar } from "@/components/app/sidebar";
 import { Topbar } from "@/components/app/topbar";
 import { WorkspaceDialogs } from "@/components/app/workspace-dialogs";
 import { WorkspaceProvider } from "@/lib/data/workspace";
+
+export const metadata: Metadata = { title: "Çalışma alanı · İk-Mete", robots: { index: false } };
 
 export default function AppLayout({
   children,

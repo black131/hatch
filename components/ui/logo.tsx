@@ -79,7 +79,7 @@ export function Logo({
         <span className="inline-flex items-center gap-1.5">
           <span
             className={cn(
-              "font-display text-[17px] font-bold tracking-[-0.02em]",
+              "whitespace-nowrap font-display text-[17px] font-bold tracking-[-0.02em]",
               onDark ? "text-white" : "text-foreground",
             )}
           >

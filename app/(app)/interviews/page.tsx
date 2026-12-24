@@ -67,7 +67,13 @@ export default function InterviewsPage() {
             {i.location && (
               <span className="inline-flex min-w-0 items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{i.location}</span>
+                {/^https?:\/\//i.test(i.location) ? (
+                  <a href={i.location} target="_blank" rel="noopener noreferrer" className="truncate font-medium text-primary hover:underline">
+                    {i.location.replace(/^https?:\/\//i, "")}
+                  </a>
+                ) : (
+                  <span className="truncate">{i.location}</span>
+                )}
               </span>
             )}
             {i.interviewer && (

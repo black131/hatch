@@ -279,7 +279,7 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ap-linkedin">LinkedIn</Label>
-            <Input id="ap-linkedin" name="linkedin" type="url" maxLength={200} placeholder="https://linkedin.com/in/…" />
+            <Input id="ap-linkedin" name="linkedin" inputMode="url" maxLength={200} placeholder="linkedin.com/in/…" />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="ap-cv">{tr ? "CV (PDF veya DOCX, en fazla 4 MB)" : "CV (PDF or DOCX, max 4 MB)"} *</Label>

@@ -164,7 +164,7 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
             )}
             <div className="space-y-1.5">
               <Label htmlFor="email">{ui.email}</Label>
-              <Input id="email" name="email" type="email" placeholder="you@company.com" required={isSupabaseConfigured} autoComplete="email" defaultValue={isSupabaseConfigured ? undefined : "demo@demo.app"} />
+              <Input id="email" name="email" type="email" placeholder={lang === "tr" ? "ad@sirketiniz.com" : "you@company.com"} required={isSupabaseConfigured} autoComplete="email" defaultValue={isSupabaseConfigured ? undefined : "demo@demo.app"} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="password">{ui.password}</Label>

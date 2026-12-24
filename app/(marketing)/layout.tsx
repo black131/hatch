@@ -14,7 +14,7 @@ export default function MarketingLayout({
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center px-5">
+        <div className="mx-auto flex h-16 max-w-6xl items-center px-4 sm:px-5">
           <Link href="/">
             <Logo />
           </Link>
@@ -24,10 +24,10 @@ export default function MarketingLayout({
             <a href="#pricing" className="hover:text-foreground transition-colors">{ui.pricing}</a>
             <a href="#faq" className="hover:text-foreground transition-colors">{ui.faq}</a>
           </nav>
-          <div className="ml-auto flex items-center gap-2 md:ml-7">
-            <LanguageToggle className="mr-1" />
+          <div className="ml-auto flex items-center gap-1 sm:gap-2 md:ml-7">
+            <LanguageToggle className="sm:mr-1" />
             <Link href="/login">
-              <Button variant="ghost" size="sm">{ui.signIn}</Button>
+              <Button variant="ghost" size="sm" className="px-2 sm:px-3">{ui.signIn}</Button>
             </Link>
             <Link href="/signup">
               <Button size="sm">{ui.getStarted}</Button>
