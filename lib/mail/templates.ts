@@ -54,8 +54,8 @@ export interface BuiltMail {
   ics?: { filename: string; content: string; method?: "REQUEST" | "CANCEL" };
 }
 
-/** Acceptance: invite to the interview with calendar attachment and the Meet link. */
-export function acceptMail(ctx: InviteContext & { extra?: string; contactEmail?: string }): BuiltMail {
+/** Invite to the interview with calendar attachment and the Meet link. */
+export function inviteMail(ctx: InviteContext & { extra?: string; contactEmail?: string }): BuiltMail {
   const { interview: i, candidate, company, lang } = ctx;
   const tr = lang === "tr";
   const role = ctx.job?.title ?? candidate.role;
@@ -137,7 +137,33 @@ export function cancelMail(ctx: InviteContext): BuiltMail {
   };
 }
 
-/** Rejection: short, respectful, no false promises. */
+/** Acceptance after the interview. Promises a conversation, not a contract: terms are for the recruiter to agree. */
+export function hireMail(opts: { candidateName: string; role: string; company: string; organizer: string; lang: "tr" | "en"; extra?: string }): BuiltMail {
+  const { candidateName, role, company, organizer, lang } = opts;
+  const tr = lang === "tr";
+  const subject = tr ? `${company} · ${role} başvurunuz olumlu sonuçlandı` : `${company} · Good news about your ${role} application`;
+  const paragraphs = [
+    `${tr ? "Merhaba" : "Hello"} ${candidateName},`,
+    tr
+      ? `Görüşmemiz için ayırdığınız zaman için teşekkür ederiz. ${role} pozisyonu için sizinle ilerlemek istediğimizi memnuniyetle bildiririz.`
+      : `Thank you for the time you gave to our interview. We're glad to tell you that we'd like to move forward with you for the ${role} role.`,
+  ];
+  if (opts.extra) paragraphs.push(opts.extra);
+  paragraphs.push(
+    tr
+      ? "Çalışma koşullarını ve başlangıç tarihini konuşmak için sizinle iletişime geçeceğiz. Sorularınız için bu e-postayı yanıtlayabilirsiniz."
+      : "We'll be in touch to talk through the terms and a start date. If you have questions, just reply to this email.",
+  );
+  const closing = [tr ? "Saygılarımızla," : "Best regards,", organizer || company, company];
+  const footer = tr ? `Bu e-posta ${company} tarafından, başvurunuz nedeniyle gönderilmiştir.` : `This email was sent by ${company} because of your application.`;
+  return {
+    subject,
+    text: [...paragraphs, "", ...closing].join("\n"),
+    html: html({ company, preheader: subject, heading: tr ? "Başvurunuz olumlu sonuçlandı" : "Good news about your application", paragraphs, closing, footer }),
+  };
+}
+
+/** Rejection after the interview: short, respectful, no false promises. */
 export function rejectMail(opts: { candidateName: string; role: string; company: string; organizer: string; lang: "tr" | "en"; extra?: string }): BuiltMail {
   const { candidateName, role, company, organizer, lang } = opts;
   const tr = lang === "tr";
@@ -145,11 +171,11 @@ export function rejectMail(opts: { candidateName: string; role: string; company:
   const paragraphs = [
     `${tr ? "Merhaba" : "Hello"} ${candidateName},`,
     tr
-      ? `${role} pozisyonuna gösterdiğiniz ilgi ve ayırdığınız zaman için teşekkür ederiz.`
-      : `Thank you for your interest in the ${role} role and for the time you put into applying.`,
+      ? `${role} pozisyonuna gösterdiğiniz ilgi ve görüşmemize ayırdığınız zaman için teşekkür ederiz.`
+      : `Thank you for your interest in the ${role} role and for the time you gave to our interview.`,
     tr
-      ? "Başvurunuzu dikkatle inceledik. Bu süreçte başka adaylarla devam etmeye karar verdik. Bu karar, sizin yetkinliklerinize dair olumsuz bir yargı anlamına gelmiyor; yalnızca bu pozisyonun mevcut ihtiyaçlarıyla eşleşmeyi esas aldık."
-      : "We reviewed your application carefully and have decided to continue with other candidates for this position. This isn't a judgement on your abilities; we matched against the specific needs of this role.",
+      ? "Başvurunuzu ve görüşmemizi dikkatle değerlendirdik. Bu süreçte başka adaylarla devam etmeye karar verdik. Bu karar, sizin yetkinliklerinize dair olumsuz bir yargı anlamına gelmiyor; yalnızca bu pozisyonun mevcut ihtiyaçlarıyla eşleşmeyi esas aldık."
+      : "We considered your application and our interview carefully and have decided to continue with other candidates for this position. This isn't a judgement on your abilities; we matched against the specific needs of this role.",
   ];
   if (opts.extra) paragraphs.push(opts.extra);
   paragraphs.push(

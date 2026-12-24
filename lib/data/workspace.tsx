@@ -232,7 +232,7 @@ async function apiError(res: Response, lang: "tr" | "en") {
     case "duplicate_candidate":
       return tr ? `${body.detail ?? "Bu aday"} bu ilanda zaten kayıtlı. Yeni CV'yi aday detayından yükleyin.` : `${body.detail ?? "This candidate"} is already in this role. Upload the new CV from their details.`;
     case "candidate_rejected":
-      return tr ? "Bu aday reddedilmiş. Davet göndermek için önce reddi geri alın." : "This candidate was rejected. Undo that before sending an invite.";
+      return tr ? "Bu aday reddedilmiş. E-posta göndermek için önce reddi geri alın." : "This candidate was rejected. Undo that before emailing them.";
     case "interview_past":
       return tr ? "Bu görüşmenin saati geçti, davet gönderilemez." : "This interview's time has passed, so no invite can be sent.";
     case "already_invited":
@@ -249,6 +249,10 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? "Bu adayın geçerli bir e-posta adresi yok." : "This candidate has no valid email address.";
     case "already_rejected":
       return tr ? "Bu adaya ret e-postası zaten gönderilmiş." : "A rejection email was already sent to this candidate.";
+    case "already_accepted":
+      return tr ? "Bu adaya kabul e-postası zaten gönderilmiş." : "An acceptance email was already sent to this candidate.";
+    case "interview_pending":
+      return tr ? "Kabul ve ret e-postası ancak mülakat bittikten sonra gönderilebilir." : "Accept and reject emails can only be sent after the interview.";
     case "mail_daily_limit":
       return tr ? "Bugünlük e-posta gönderme sınırına ulaşıldı. Yarın tekrar deneyin." : "Today's email limit was reached. Try again tomorrow.";
     case "server_error":
@@ -276,6 +280,9 @@ export interface WorkspaceUser {
   email: string;
   avatarUrl?: string;
 }
+
+/** Invites and cancellations belong to an interview; the outcome is sent after it. */
+export type CandidateEmail = { kind: "invite"; interviewId: string; extra?: string } | { kind: "cancel"; interviewId: string } | { kind: "hire" | "reject"; extra?: string };
 
 export interface NewJobInput {
   title: string;
@@ -350,7 +357,7 @@ interface WorkspaceValue {
   downloadResume: (candidate: Candidate) => Promise<void>;
   importResume: (file: File, source: Candidate["source"]) => Promise<Candidate>;
   screenCandidate: (id: string) => Promise<Candidate>;
-  emailCandidate: (id: string, input: { kind: "accept"; interviewId: string; extra?: string } | { kind: "cancel"; interviewId: string } | { kind: "reject"; extra?: string }) => Promise<Candidate>;
+  emailCandidate: (id: string, input: CandidateEmail) => Promise<Candidate>;
   moveToJob: (candidateId: string, jobId: string) => Promise<void>;
   addInterview: (input: NewInterviewInput) => Promise<Interview>;
   deleteInterview: (id: string) => Promise<void>;
@@ -786,7 +793,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const emailCandidate = useCallback(
-    async (id: string, input: { kind: "accept"; interviewId: string; extra?: string } | { kind: "cancel"; interviewId: string } | { kind: "reject"; extra?: string }) => {
+    async (id: string, input: CandidateEmail) => {
       const res = await fetch(`/api/candidates/${id}/email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

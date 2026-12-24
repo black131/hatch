@@ -65,8 +65,8 @@ const HERO_BENEFITS: L[] = [
     en: "Move candidates from applied to hired on one board",
   },
   {
-    tr: "Kabul ya da ret e-postasını tek tıkla gönder; kabulde takvim ve Meet bağlantısı da gider",
-    en: "Send accept or reject emails in one click; accepts carry the calendar invite and Meet link",
+    tr: "Mülakat davetini Meet bağlantısıyla, görüşmeden sonra da kabul ya da ret e-postasını tek tıkla gönder",
+    en: "Send the interview invite with its Meet link, then the accept or reject email after the interview, in one click",
   },
 ];
 
@@ -112,8 +112,8 @@ const HOW_STEPS: { n: string; icon: string; title: L; body: L }[] = [
     icon: "check-check",
     title: { tr: "İşe al", en: "Hire" },
     body: {
-      tr: "Kabul ya da ret kararını ver, e-postayı gönder. Notlar ve geçmiş tek aday kartında kalır.",
-      en: "Make the accept or reject call and send the email. Notes and history stay on one candidate card.",
+      tr: "Görüşmeden sonra kararını ver, kabul ya da ret e-postasını gönder. Notlar ve geçmiş tek aday kartında kalır.",
+      en: "Decide after the interview and send the accept or reject email. Notes and history stay on one candidate card.",
     },
   },
 ];
@@ -214,7 +214,7 @@ const HIGHLIGHTS: { icon: typeof Mail; title: L; body: L }[] = [
   {
     icon: Mail,
     title: { tr: "Kabul ve ret e-postası", en: "Accept and reject emails" },
-    body: { tr: "Tek tıkla adaya hazır, nazik bir e-posta gönder. Kabulde takvim dosyası ve Meet bağlantısı eklenir.", en: "Send a ready, courteous email in one click. Accepts include a calendar file and the Meet link." },
+    body: { tr: "Mülakattan sonra sonucu adaya hazır, nazik bir e-postayla tek tıkla bildir.", en: "After the interview, tell the candidate the result in one click with a ready, courteous email." },
   },
   {
     icon: CalendarCheck,

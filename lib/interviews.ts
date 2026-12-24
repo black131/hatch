@@ -24,7 +24,7 @@ interface InviteContext {
   tz?: string;
 }
 
-const end = (i: Interview) => new Date(new Date(i.startsAt).getTime() + i.durationMin * 60_000);
+const end = (i: Pick<Interview, "startsAt" | "durationMin">) => new Date(new Date(i.startsAt).getTime() + i.durationMin * 60_000);
 
 /** 20261223T091500Z */
 const utcStamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -118,6 +118,14 @@ function fold(line: string) {
 /** Whether an invitation email for this interview went to the candidate's current address. */
 export const wasInvited = (candidate: Pick<Candidate, "notes" | "email">, interviewId: string) =>
   Boolean(candidate.notes?.some((n) => n.invite === interviewId && n.to === candidate.email));
+
+/** Whether the acceptance email went to the candidate's current address. */
+export const wasAccepted = (candidate: Pick<Candidate, "notes" | "email">) =>
+  Boolean(candidate.notes?.some((n) => n.outcome === "hire" && n.to === candidate.email));
+
+/** Accept and reject emails wait for this: the candidate was interviewed and has no interview still to come. */
+export const interviewsDone = (interviews: Pick<Interview, "startsAt" | "durationMin">[], now: number) =>
+  interviews.length > 0 && interviews.every((i) => end(i).getTime() <= now);
 
 export function icsContent(ctx: InviteContext, cancelled = false) {
   const { interview: i } = ctx;

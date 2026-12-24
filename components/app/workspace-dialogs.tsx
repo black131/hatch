@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { useLang } from "@/components/i18n/language-provider";
 import { useWorkspace, type Interview } from "@/lib/data/workspace";
-import { downloadIcs, formatWhen, googleCalendarUrl, mailtoUrl, MODE_LABEL, wasInvited } from "@/lib/interviews";
+import { downloadIcs, formatWhen, googleCalendarUrl, interviewsDone, mailtoUrl, MODE_LABEL, wasInvited } from "@/lib/interviews";
 import { meetingUrl } from "@/lib/links";
+import { useNow } from "@/lib/use-now";
 import { JOB_TEMPLATES } from "@/lib/job-templates";
 import { isUnscored } from "@/lib/utils";
 import { SOURCE_META, type Candidate, type Job } from "@/lib/demo/data";
@@ -703,7 +704,7 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
 export function InviteActions({ interview, candidate, compact = false }: { interview: Interview; candidate: Candidate; compact?: boolean }) {
   const { lang } = useLang();
   const { jobs, user, company } = useWorkspace();
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const tr = lang === "tr";
   // Nothing to invite anyone to once the interview has started.
   if (new Date(interview.startsAt).getTime() < now) return null;
@@ -722,7 +723,7 @@ export function InviteActions({ interview, candidate, compact = false }: { inter
 
   return (
     <div className={compact ? "flex flex-wrap gap-1" : "space-y-2"}>
-      <SendAcceptEmail interview={interview} candidate={candidate} compact={compact} />
+      <SendInviteEmail interview={interview} candidate={candidate} compact={compact} />
       <a href={googleCalendarUrl(ctx)} target="_blank" rel="noopener noreferrer" className={`${base} ${compact ? "text-primary hover:bg-primary/10" : ""}`}>
         <CalendarPlus className="h-4 w-4 shrink-0 text-primary" />
         {compact ? (
@@ -762,8 +763,8 @@ export function InviteActions({ interview, candidate, compact = false }: { inter
   );
 }
 
-/** Sends the acceptance email: interview details, calendar invite attached, Meet link. */
-function SendAcceptEmail({ interview, candidate, compact }: { interview: Interview; candidate: Candidate; compact: boolean }) {
+/** Sends the interview invite: details, calendar file attached, Meet link. */
+function SendInviteEmail({ interview, candidate, compact }: { interview: Interview; candidate: Candidate; compact: boolean }) {
   const { lang } = useLang();
   const { emailCandidate, live } = useWorkspace();
   const tr = lang === "tr";
@@ -778,7 +779,7 @@ function SendAcceptEmail({ interview, candidate, compact }: { interview: Intervi
     setState("sending");
     setError(null);
     try {
-      await emailCandidate(candidate.id, { kind: "accept", interviewId: interview.id });
+      await emailCandidate(candidate.id, { kind: "invite", interviewId: interview.id });
       setState("sent");
     } catch (err) {
       setError(errorText(err, tr ? "E-posta gönderilemedi." : "Couldn't send the email."));
@@ -787,7 +788,7 @@ function SendAcceptEmail({ interview, candidate, compact }: { interview: Intervi
   }
 
   const label =
-    state === "sent" ? (tr ? "Gönderildi ✓" : "Sent ✓") : tr ? (compact ? "Kabul e-postası gönder" : "Kabul e-postasını gönder") : compact ? "Send acceptance" : "Send acceptance email";
+    state === "sent" ? (tr ? "Gönderildi ✓" : "Sent ✓") : tr ? (compact ? "Daveti gönder" : "Mülakat davetini gönder") : compact ? "Send invite" : "Send interview invite";
 
   if (compact)
     return (
@@ -836,20 +837,23 @@ function SendAcceptEmail({ interview, candidate, compact }: { interview: Intervi
   );
 }
 
-/** Rejection: explain the default mail, add an optional line, send. */
-export function RejectPanel({ candidate, onDone }: { candidate: Candidate; onDone: () => void }) {
+/** The outcome: explain the default mail, add an optional line, send. Emails wait until the interview is over. */
+export function OutcomePanel({ kind, candidate, onDone }: { kind: "hire" | "reject"; candidate: Candidate; onDone: () => void }) {
   const { lang } = useLang();
-  const { emailCandidate, setRejected, live } = useWorkspace();
+  const { emailCandidate, setRejected, interviews, live } = useWorkspace();
+  const now = useNow();
   const tr = lang === "tr";
+  const hire = kind === "hire";
+  const ready = interviewsDone(interviews.filter((i) => i.candidateId === candidate.id), now);
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function reject(withEmail: boolean) {
+  async function decide(withEmail: boolean) {
     setBusy(true);
     setError(null);
     try {
-      if (withEmail) await emailCandidate(candidate.id, { kind: "reject", extra: extra.trim() || undefined });
+      if (withEmail) await emailCandidate(candidate.id, { kind, extra: extra.trim() || undefined });
       else await setRejected(candidate.id, true);
       onDone();
     } catch (err) {
@@ -859,23 +863,37 @@ export function RejectPanel({ candidate, onDone }: { candidate: Candidate; onDon
     }
   }
 
+  const title = hire ? (tr ? `${candidate.name} kabul edilsin mi?` : `Accept ${candidate.name}?`) : tr ? `${candidate.name} reddedilsin mi?` : `Reject ${candidate.name}?`;
+  const about = hire
+    ? tr
+      ? "Adaya olumlu sonuç bildirilir: teşekkür, birlikte ilerleme isteği ve koşulları konuşmak için iletişime geçeceğiniz. Aday “Teklif” aşamasına geçer. İsterseniz kişisel bir cümle ekleyin."
+      : "Tells the candidate the good news: thanks, that you'd like to move forward, and that you'll be in touch about terms. Moves them to “Offer”. Add a personal line if you like."
+    : tr
+      ? "Nazik, standart bir ret metni gönderilir: teşekkür, kararın pozisyonun ihtiyaçlarına dayandığı ve ileride yeniden başvuru daveti. İsterseniz aşağıya kişisel bir cümle ekleyin."
+      : "A courteous standard rejection goes out: thanks, a decision based on the role's needs, and an invitation to apply again. Add a personal line below if you like.";
+  const wait = hire
+    ? tr ? "Kabul e-postası mülakat bittikten sonra gönderilebilir." : "The acceptance email can be sent after the interview."
+    : tr ? "Ret e-postası mülakat bittikten sonra gönderilebilir. Şimdi yalnızca e-postasız reddedebilirsiniz." : "The rejection email can be sent after the interview. For now you can only reject without email.";
+
   return (
-    <div className="space-y-2.5 rounded-xl border border-destructive/30 bg-destructive/[0.04] p-3">
-      <p className="text-[12.5px] font-semibold">{tr ? `${candidate.name} reddedilsin mi?` : `Reject ${candidate.name}?`}</p>
-      <p className="text-[12px] leading-relaxed text-muted-foreground">
-        {tr
-          ? "Nazik, standart bir ret metni gönderilir: teşekkür, kararın pozisyonun ihtiyaçlarına dayandığı ve ileride yeniden başvuru daveti. İsterseniz aşağıya kişisel bir cümle ekleyin."
-          : "A courteous standard rejection goes out: thanks, a decision based on the role's needs, and an invitation to apply again. Add a personal line below if you like."}
-      </p>
-      <textarea
-        value={extra}
-        onChange={(e) => setExtra(e.target.value)}
-        maxLength={500}
-        rows={2}
-        aria-label={tr ? "Ek cümle" : "Extra line"}
-        placeholder={tr ? "İsteğe bağlı: kişisel bir not" : "Optional personal note"}
-        className="w-full rounded-lg border border-input bg-card px-3 py-2 text-[12.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
+    <div className={`space-y-2.5 rounded-xl border p-3 ${hire ? "border-success/40 bg-success/[0.05]" : "border-destructive/30 bg-destructive/[0.04]"}`}>
+      <p className="text-[12.5px] font-semibold">{title}</p>
+      {ready ? (
+        <>
+          <p className="text-[12px] leading-relaxed text-muted-foreground">{about}</p>
+          <textarea
+            value={extra}
+            onChange={(e) => setExtra(e.target.value)}
+            maxLength={500}
+            rows={2}
+            aria-label={tr ? "Ek cümle" : "Extra line"}
+            placeholder={tr ? "İsteğe bağlı: kişisel bir not" : "Optional personal note"}
+            className="w-full rounded-lg border border-input bg-card px-3 py-2 text-[12.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </>
+      ) : (
+        <p className="text-[12px] leading-relaxed text-muted-foreground">{wait}</p>
+      )}
       {!live && <p className="text-[12px] text-warning-foreground">{tr ? "Demo modunda e-posta gönderilmez." : "Emails aren't sent in demo mode."}</p>}
       {!candidate.email && <p className="text-[12px] text-warning-foreground">{tr ? "Bu adayın e-postası yok." : "No email on file."}</p>}
       {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
@@ -883,13 +901,17 @@ export function RejectPanel({ candidate, onDone }: { candidate: Candidate; onDon
         <Button type="button" variant="ghost" onClick={onDone}>
           {tr ? "Vazgeç" : "Cancel"}
         </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => reject(false)}>
-          {tr ? "E-postasız reddet" : "Reject without email"}
-        </Button>
-        <Button type="button" disabled={busy || !live || !candidate.email} onClick={() => reject(true)}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          {tr ? "Ret e-postasını gönder" : "Send rejection"}
-        </Button>
+        {!hire && (
+          <Button type="button" variant="outline" disabled={busy} onClick={() => decide(false)}>
+            {tr ? "E-postasız reddet" : "Reject without email"}
+          </Button>
+        )}
+        {ready && (
+          <Button type="button" disabled={busy || !live || !candidate.email} onClick={() => decide(true)}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {hire ? (tr ? "Kabul e-postasını gönder" : "Send acceptance") : tr ? "Ret e-postasını gönder" : "Send rejection"}
+          </Button>
+        )}
       </div>
     </div>
   );

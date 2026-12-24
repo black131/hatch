@@ -7,8 +7,8 @@ import { ScoreRing, SkillBar, isUnscored } from "@/components/app/score";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
 import { useWorkspace } from "@/lib/data/workspace";
-import { formatWhen } from "@/lib/interviews";
-import { InviteActions, RejectPanel } from "@/components/app/workspace-dialogs";
+import { formatWhen, wasAccepted } from "@/lib/interviews";
+import { InviteActions, OutcomePanel } from "@/components/app/workspace-dialogs";
 import { STAGE_META, SOURCE_META, STAGES, type Candidate, type Stage } from "@/lib/demo/data";
 
 /**
@@ -42,7 +42,8 @@ export function CandidateDrawer({
       : undefined;
   const stageIdx = STAGES.indexOf(candidate.stage);
   const tr = lang === "tr";
-  const [rejecting, setRejecting] = useState(false);
+  const [deciding, setDeciding] = useState<"hire" | "reject" | null>(null);
+  const accepted = wasAccepted(candidate);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"note" | "delete" | "upload" | "download" | "screen" | "move" | "reject" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -366,7 +367,10 @@ export function CandidateDrawer({
             </button>
           </div>
         )}
-        {rejecting && <RejectPanel candidate={candidate} onDone={() => setRejecting(false)} />}
+        {accepted && !candidate.rejectedAt && (
+          <p className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-[12.5px] font-medium text-success">{tr ? "Kabul e-postası gönderildi" : "Acceptance email sent"}</p>
+        )}
+        {deciding && <OutcomePanel key={deciding} kind={deciding} candidate={candidate} onDone={() => setDeciding(null)} />}
 
         {/* Actions */}
         <div className="grid grid-cols-2 gap-2">
@@ -388,14 +392,25 @@ export function CandidateDrawer({
             {tr ? "İlerlet" : "Advance"}
           </button>
         </div>
-        {!rejecting && !candidate.rejectedAt && (
-          <button
-            onClick={() => setRejecting(true)}
-            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border py-2 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
-          >
-            <Mail className="h-3.5 w-3.5" />
-            {tr ? "Adayı reddet" : "Reject"}
-          </button>
+        {!deciding && !candidate.rejectedAt && (
+          <div className="flex gap-2">
+            {!accepted && (
+              <button
+                onClick={() => setDeciding("hire")}
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border py-2 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
+              >
+                <Mail className="h-3.5 w-3.5 text-success" />
+                {tr ? "Adayı kabul et" : "Accept"}
+              </button>
+            )}
+            <button
+              onClick={() => setDeciding("reject")}
+              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border py-2 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
+            >
+              <Mail className="h-3.5 w-3.5 text-destructive" />
+              {tr ? "Adayı reddet" : "Reject"}
+            </button>
+          </div>
         )}
         <button
           onClick={remove}

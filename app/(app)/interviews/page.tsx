@@ -5,10 +5,11 @@ import Link from "next/link";
 import { CalendarCheck, MapPin, Trash2, User, Video, Phone, Building2 } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
 import { WorkspaceNotice } from "@/components/app/workspace-notice";
-import { InviteActions } from "@/components/app/workspace-dialogs";
+import { InviteActions, OutcomePanel } from "@/components/app/workspace-dialogs";
 import { useLang } from "@/components/i18n/language-provider";
 import { useWorkspace, type Interview } from "@/lib/data/workspace";
-import { formatWhen, MODE_LABEL, wasInvited } from "@/lib/interviews";
+import { formatWhen, interviewsDone, MODE_LABEL, wasAccepted, wasInvited } from "@/lib/interviews";
+import { useNow } from "@/lib/use-now";
 import type { Candidate } from "@/lib/demo/data";
 
 const MODE_ICON = { online: Video, onsite: Building2, phone: Phone } as const;
@@ -16,7 +17,8 @@ const MODE_ICON = { online: Video, onsite: Building2, phone: Phone } as const;
 export default function InterviewsPage() {
   const { lang } = useLang();
   const { interviews, candidates, loading, error, deleteInterview, emailCandidate } = useWorkspace();
-  const [now] = useState(() => Date.now());
+  const now = useNow();
+  const [deciding, setDeciding] = useState<{ interviewId: string; kind: "hire" | "reject" } | null>(null);
   const tr = lang === "tr";
 
   const upcoming = interviews.filter((i) => new Date(i.startsAt).getTime() >= now);
@@ -43,12 +45,34 @@ export default function InterviewsPage() {
     }
   }
 
-  function Row({ i }: { i: Interview }) {
+  /** After the interview: the result, or the two emails that announce it. */
+  function outcome(i: Interview, candidate: Candidate) {
+    if (new Date(i.startsAt).getTime() >= now) return null;
+    if (candidate.rejectedAt) return <p className="text-[12.5px] font-medium text-destructive">{tr ? "Reddedildi" : "Rejected"}</p>;
+    if (wasAccepted(candidate)) return <p className="text-[12.5px] font-medium text-success">{tr ? "Kabul e-postası gönderildi" : "Acceptance email sent"}</p>;
+    if (deciding?.interviewId === i.id) return <OutcomePanel key={deciding.kind} kind={deciding.kind} candidate={candidate} onDone={() => setDeciding(null)} />;
+    if (!interviewsDone(interviews.filter((x) => x.candidateId === candidate.id), now))
+      return <p className="text-[12.5px] text-muted-foreground">{tr ? "Kabul ve ret e-postası adayın mülakatları bitince açılır." : "Accept and reject emails open once the candidate's interviews are over."}</p>;
+    const button = "cursor-pointer rounded-md border border-border px-2.5 py-1 text-[12px] font-semibold transition-colors hover:bg-muted";
+    return (
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setDeciding({ interviewId: i.id, kind: "hire" })} className={`${button} text-success`}>
+          {tr ? "Adayı kabul et" : "Accept"}
+        </button>
+        <button type="button" onClick={() => setDeciding({ interviewId: i.id, kind: "reject" })} className={`${button} text-destructive`}>
+          {tr ? "Adayı reddet" : "Reject"}
+        </button>
+      </div>
+    );
+  }
+
+  // Called as a function, not rendered as <Row>: a component defined here would remount, and lose typed text, on every refresh.
+  function row(i: Interview) {
     const candidate = candidates.find((c) => c.id === i.candidateId);
     if (!candidate) return null;
     const Icon = MODE_ICON[i.mode];
     return (
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft sm:flex-row sm:items-start">
+      <div key={i.id} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft sm:flex-row sm:items-start">
         <Avatar name={candidate.name} size={40} />
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-baseline gap-x-2">
@@ -84,6 +108,7 @@ export default function InterviewsPage() {
             )}
           </div>
           <InviteActions interview={i} candidate={candidate} compact />
+          {outcome(i, candidate)}
         </div>
         <button
           onClick={() => remove(i, candidate)}
@@ -126,9 +151,7 @@ export default function InterviewsPage() {
           <h2 className="label-mono text-muted-foreground">
             {tr ? "Yaklaşan" : "Upcoming"} · {upcoming.length}
           </h2>
-          {upcoming.map((i) => (
-            <Row key={i.id} i={i} />
-          ))}
+          {upcoming.map(row)}
         </section>
       )}
 
@@ -137,9 +160,7 @@ export default function InterviewsPage() {
           <h2 className="label-mono text-muted-foreground">
             {tr ? "Geçmiş" : "Past"} · {past.length}
           </h2>
-          {past.map((i) => (
-            <Row key={i.id} i={i} />
-          ))}
+          {past.map(row)}
         </section>
       )}
     </div>

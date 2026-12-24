@@ -20,7 +20,7 @@ export function SettingsClient({ ai, mail }: { ai: boolean; mail: boolean }) {
 
   const services = [
     { icon: Sparkles, on: ai, name: tr ? "Yapay zekâ ile CV puanlama" : "AI CV scoring", hint: tr ? "CV'leri okur ve ilan kriterlerine göre puanlar." : "Reads CVs and scores them against your role criteria." },
-    { icon: Mail, on: mail, name: tr ? "Adaylara e-posta" : "Candidate emails", hint: tr ? "Kabul ve ret e-postalarını gönderir." : "Sends accept and rejection emails." },
+    { icon: Mail, on: mail, name: tr ? "Adaylara e-posta" : "Candidate emails", hint: tr ? "Mülakat davetini, kabul ve ret e-postalarını gönderir." : "Sends interview invites, accept and rejection emails." },
   ];
 
   async function clear() {

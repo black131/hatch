@@ -4,21 +4,22 @@ import appConfig from "@/app.config";
 import { createClient } from "@/lib/supabase/server";
 import { splitAbout } from "@/lib/contact-line";
 import { mailsSentToday, takeDaily } from "@/lib/usage";
-import { wasInvited } from "@/lib/interviews";
+import { interviewsDone, wasAccepted, wasInvited } from "@/lib/interviews";
 import { isMailConfigured, mailSender, sendMail } from "@/lib/mail/send";
-import { acceptMail, cancelMail, rejectMail, type BuiltMail } from "@/lib/mail/templates";
+import { cancelMail, hireMail, inviteMail, rejectMail, type BuiltMail } from "@/lib/mail/templates";
 import type { Interview } from "@/lib/data/workspace";
 import type { Candidate } from "@/lib/demo/data";
 
 /**
- * Send the candidate an accept (interview invite + calendar + Meet link) or a
- * rejection email, or tell them an interview was cancelled, then record it on the candidate so the team can see it.
+ * Email the candidate and record it on them so the team can see it: an interview
+ * invite (calendar + Meet link) or its cancellation before the interview, and
+ * the outcome (hire or reject) only once the interview is over.
  */
 
 const Body = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("accept"), interviewId: z.string().uuid(), lang: z.enum(["tr", "en"]), extra: z.string().max(1000).optional() }),
+  z.object({ kind: z.literal("invite"), interviewId: z.string().uuid(), lang: z.enum(["tr", "en"]), extra: z.string().max(1000).optional() }),
   z.object({ kind: z.literal("cancel"), interviewId: z.string().uuid(), lang: z.enum(["tr", "en"]) }),
-  z.object({ kind: z.literal("reject"), lang: z.enum(["tr", "en"]), extra: z.string().max(1000).optional() }),
+  z.object({ kind: z.enum(["hire", "reject"]), lang: z.enum(["tr", "en"]), extra: z.string().max(1000).optional() }),
 ]);
 
 const fail = (error: string, status: number, detail?: string) => NextResponse.json({ error, detail }, { status });
@@ -46,7 +47,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!EMAIL.test(row.email ?? "")) return fail("no_email", 409);
   // One rejection per candidate: a double click or a retry must not mail them twice.
   if (body.kind === "reject" && row.rejected_at) return fail("already_rejected", 409);
-  if (body.kind === "accept" && row.rejected_at) return fail("candidate_rejected", 409);
+  if ((body.kind === "invite" || body.kind === "hire") && row.rejected_at) return fail("candidate_rejected", 409);
+  if (body.kind === "hire" && wasAccepted({ notes: row.notes ?? [], email: row.email })) return fail("already_accepted", 409);
+  if (body.kind === "hire" || body.kind === "reject") {
+    const { data: held, error: heldError } = await supabase.from("interviews").select("starts_at,duration_min").eq("candidate_id", id);
+    if (heldError) return fail("db_error", 500, heldError.message);
+    if (!interviewsDone(held.map((i) => ({ startsAt: i.starts_at, durationMin: i.duration_min })), Date.now())) return fail("interview_pending", 409);
+  }
 
   const { data: profile } = await supabase.from("company_profiles").select("name,about").maybeSingle();
   const company = profile?.name || appConfig.name;
@@ -57,7 +64,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let note: string;
   const candidate = { id: row.id, name: row.name, email: row.email, role: row.role } as Candidate;
 
-  if (body.kind !== "reject") {
+  if (body.kind === "invite" || body.kind === "cancel") {
     const { data: iv } = await supabase.from("interviews").select("*").eq("id", body.interviewId).eq("candidate_id", id).single();
     if (!iv) return fail("interview_not_found", 404);
     const interview: Interview = {
@@ -72,16 +79,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       notes: iv.notes,
     };
     const invited = wasInvited({ notes: row.notes ?? [], email: row.email }, iv.id);
-    if (body.kind === "accept" && invited) return fail("already_invited", 409);
-    if (body.kind === "accept" && new Date(iv.starts_at).getTime() < Date.now()) return fail("interview_past", 409);
+    if (body.kind === "invite" && invited) return fail("already_invited", 409);
+    if (body.kind === "invite" && new Date(iv.starts_at).getTime() < Date.now()) return fail("interview_past", 409);
     if (body.kind === "cancel" && !invited) return fail("not_invited", 409);
     const context = { interview, candidate, organizer: { name: organizerName, email: mailSender() }, company, lang: body.lang };
-    mail = body.kind === "accept" ? acceptMail({ ...context, extra: body.extra }) : cancelMail(context);
+    mail = body.kind === "invite" ? inviteMail({ ...context, extra: body.extra }) : cancelMail(context);
     if (body.kind === "cancel") note = body.lang === "tr" ? "Mülakat iptal e-postası gönderildi." : "Interview cancellation email sent.";
-    else note = body.lang === "tr" ? "Kabul e-postası gönderildi: görüşme daveti, takvim ve toplantı bağlantısı." : "Acceptance email sent: interview invite, calendar and meeting link.";
+    else note = body.lang === "tr" ? "Mülakat daveti gönderildi: takvim dosyası ve toplantı bağlantısıyla." : "Interview invite sent with the calendar file and meeting link.";
   } else {
-    mail = rejectMail({ candidateName: row.name, role: row.role, company, organizer: organizerName, lang: body.lang, extra: body.extra });
-    note = body.lang === "tr" ? "Ret e-postası gönderildi." : "Rejection email sent.";
+    const build = body.kind === "hire" ? hireMail : rejectMail;
+    mail = build({ candidateName: row.name, role: row.role, company, organizer: organizerName, lang: body.lang, extra: body.extra });
+    if (body.kind === "hire") note = body.lang === "tr" ? "Kabul e-postası gönderildi." : "Acceptance email sent.";
+    else note = body.lang === "tr" ? "Ret e-postası gönderildi." : "Rejection email sent.";
   }
 
   const allowed = await mailsSentToday().then((sent) => sent < MAIL_TOTAL_LIMIT && takeDaily(user.id, "mail", MAIL_DAILY_LIMIT)).catch((e) => {
@@ -99,9 +108,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const stageOrder = ["applied", "screening", "interview", "offer", "hired"];
   const patch: Record<string, unknown> = {
-    notes: [...(row.notes ?? []), { who: organizerName, at: new Date().toISOString(), text: { tr: note, en: note }, ...(body.kind === "accept" ? { invite: body.interviewId, to: row.email } : {}) }],
+    notes: [...(row.notes ?? []), { who: organizerName, at: new Date().toISOString(), text: { tr: note, en: note }, ...(body.kind === "invite" ? { invite: body.interviewId, to: row.email } : {}), ...(body.kind === "hire" ? { outcome: "hire", to: row.email } : {}) }],
   };
-  if (body.kind === "accept" && stageOrder.indexOf(row.stage) < stageOrder.indexOf("interview")) patch.stage = "interview";
+  const stage = body.kind === "invite" ? "interview" : body.kind === "hire" ? "offer" : null;
+  if (stage && stageOrder.indexOf(row.stage) < stageOrder.indexOf(stage)) patch.stage = stage;
   const { data: updated, error: updateError } = await supabase.from("candidates").update(patch).eq("id", id).select().single();
   if (updateError) return fail("db_error", 500, updateError.message);
 
