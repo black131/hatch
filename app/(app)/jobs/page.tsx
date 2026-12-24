@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Plus, Users, MapPin, Briefcase, ArrowUpRight } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
-import { ScoreBadge } from "@/components/app/score";
+import { ScoreBadge, isUnscored } from "@/components/app/score";
 import { WorkspaceNotice } from "@/components/app/workspace-notice";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
@@ -63,7 +63,7 @@ export default function JobsPage() {
         {jobs.map((j) => {
           const st = JOB_STATUS[j.status];
           const applicants = applicantCount(candidates, j.id);
-          const top = candidates.filter((c) => c.jobId === j.id).sort((a, b) => b.score - a.score).slice(0, 4);
+          const top = candidates.filter((c) => c.jobId === j.id && !c.rejectedAt).sort((a, b) => b.score - a.score).slice(0, 4);
           return (
             <div key={j.id} className="rounded-2xl border border-border bg-card p-5 shadow-soft transition-shadow hover:shadow-pop">
               <div className="flex items-start gap-3">
@@ -87,6 +87,7 @@ export default function JobsPage() {
                     </select>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {j.sample && <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{lang === "tr" ? "örnek" : "sample"}</span>}
                     <span>{t(j.dept)}</span>
                     <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> {t(j.location)}</span>
                     <span>{t(j.type)}</span>
@@ -133,7 +134,7 @@ export default function JobsPage() {
                       <div key={c.id} className="flex items-center gap-2.5">
                         <Avatar name={c.name} size={26} />
                         <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{c.name}</span>
-                        <ScoreBadge score={c.score} />
+                        <ScoreBadge score={c.score} pending={isUnscored(c)} />
                       </div>
                     ))}
                   </div>

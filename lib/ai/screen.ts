@@ -13,10 +13,12 @@ export const isAiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
  * Tried in order: GEMINI_MODEL (default: Gemini 4 Neon, paid tier only), then the
  * comma-separated GEMINI_FALLBACK_MODELS, used when a model is overloaded or the
  * key has no quota for it (on the free tier Neon answers 429, so Hydrogen runs).
+ * The free tier allows only about 20 requests a day per model, for the whole app,
+ * so each extra free model here adds capacity.
  */
 const MODELS = [
   process.env.GEMINI_MODEL || "gemini-4-neon",
-  ...(process.env.GEMINI_FALLBACK_MODELS ?? "gemini-4-hydrogen,gemini-3.8-flash,gemini-2.5-flash").split(",").map((m) => m.trim()).filter(Boolean),
+  ...(process.env.GEMINI_FALLBACK_MODELS ?? "gemini-4-hydrogen,gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((m) => m.trim()).filter(Boolean),
 ];
 
 /** HTTP status of a Gemini SDK error (both the models and interactions clients set `status`). */
@@ -28,8 +30,15 @@ export const errorStatus = (e: unknown) => {
 /** Overload / transient server errors worth retrying or falling back on. */
 const isTransient = (e: unknown) => {
   const status = errorStatus(e);
+  // No HTTP status: the request hung until our timeout, or the connection dropped.
+  if (status === undefined) return /abort|timeout|timed out|fetch failed/i.test(`${(e as Error)?.name} ${(e as Error)?.message}`);
   return status === 429 || status === 500 || status === 503 || status === 504;
 };
+
+/** Models whose daily quota is spent, and when to try them again (per server instance). */
+const resting = new Map<string, number>();
+const REST_MS = 15 * 60_000;
+const dailyQuotaSpent = (e: unknown) => errorStatus(e) === 429 && /PerDay|per day|limit: 0\b/i.test(String((e as Error)?.message));
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -110,21 +119,24 @@ export async function screenResume(file: Buffer, mime: string, jobs: ScreeningJo
         systemInstruction: SYSTEM,
         responseMimeType: "application/json",
         responseJsonSchema,
-        // One quick retry inside the SDK; overloads then fall through to the next model.
-        httpOptions: { timeout: 90_000, retryOptions: { attempts: 2, initialDelay: 1 } },
+        // Usually answers in about 10 s, so a hung request is dropped early. No retry on the
+        // same model: the next one in the list is the retry.
+        httpOptions: { timeout: 40_000, retryOptions: { attempts: 1 } },
       },
     });
 
   let response: Awaited<ReturnType<typeof run>> | undefined;
   let lastError: unknown;
-  for (const model of MODELS) {
+  const awake = MODELS.filter((m) => (resting.get(m) ?? 0) < Date.now());
+  for (const model of awake.length ? awake : MODELS) {
     try {
       response = await run(model);
       break;
     } catch (e) {
       lastError = e;
       if (!isTransient(e)) throw e;
-      await sleep(500);
+      if (dailyQuotaSpent(e)) resting.set(model, Date.now() + REST_MS);
+      else await sleep(500);
     }
   }
   if (!response) throw lastError;

@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import appConfig from "@/app.config";
 import { createClient } from "@/lib/supabase/server";
+import { splitAbout } from "@/lib/contact-line";
+import { takeDaily } from "@/lib/usage";
 import { isMailConfigured, mailSender, sendMail } from "@/lib/mail/send";
 import { acceptMail, rejectMail, type BuiltMail } from "@/lib/mail/templates";
 import type { Interview } from "@/lib/data/workspace";
@@ -18,6 +20,8 @@ const Body = z.discriminatedUnion("kind", [
 ]);
 
 const fail = (error: string, status: number, detail?: string) => NextResponse.json({ error, detail }, { status });
+/** Emails one account may send per day, so a sign-up can't use this mailbox to spam. */
+const MAIL_DAILY_LIMIT = Number(process.env.MAIL_DAILY_LIMIT) || 30;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -41,7 +45,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const { data: profile } = await supabase.from("company_profiles").select("name,about").maybeSingle();
   const company = profile?.name || appConfig.name;
-  const contact = /İletişim:\s*(\S+@\S+)/.exec(profile?.about ?? "")?.[1];
+  const contact = splitAbout(profile?.about ?? "").email;
   const organizerName = (user.user_metadata?.full_name as string | undefined) || user.email || company;
 
   let mail: BuiltMail;
@@ -75,6 +79,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     mail = rejectMail({ candidateName: row.name, role: row.role, company, organizer: organizerName, lang: body.lang, extra: body.extra });
     note = body.lang === "tr" ? "Ret e-postası gönderildi." : "Rejection email sent.";
   }
+
+  const allowed = await takeDaily(user.id, "mail", MAIL_DAILY_LIMIT).catch((e) => {
+    console.error("[email] could not record usage:", e instanceof Error ? e.message : e);
+    return null;
+  });
+  if (allowed === null) return fail("server_error", 500);
+  if (!allowed) return fail("mail_daily_limit", 429);
 
   try {
     await sendMail({ to: row.email, replyTo: contact || user.email || undefined, fromName: company, ...mail });

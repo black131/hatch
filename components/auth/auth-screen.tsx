@@ -19,6 +19,17 @@ import { safeNext } from "@/lib/safe-next";
  * password auth; without keys it falls back to the DEMO BYPASS (submitting just
  * drops you into the live demo dashboard).
  */
+const AUTH_ERRORS: Record<string, { tr: string; en: string }> = {
+  user_already_exists: { tr: "Bu e-postayla zaten bir hesap var. Giriş yapmayı dene.", en: "There is already an account with this email. Try signing in." },
+  email_exists: { tr: "Bu e-postayla zaten bir hesap var. Giriş yapmayı dene.", en: "There is already an account with this email. Try signing in." },
+  weak_password: { tr: "Şifre çok zayıf. En az 6 karakterli, tahmin edilmesi zor bir şifre seç.", en: "That password is too weak. Use at least 6 characters that are hard to guess." },
+  email_address_invalid: { tr: "Geçerli bir e-posta adresi yaz.", en: "Enter a valid email address." },
+  over_request_rate_limit: { tr: "Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.", en: "Too many attempts. Try again in a few minutes." },
+  over_email_send_rate_limit: { tr: "Şu an çok fazla onay e-postası gönderildi. Biraz sonra tekrar dene.", en: "Too many confirmation emails right now. Try again shortly." },
+  signup_disabled: { tr: "Yeni kayıtlar şu an kapalı.", en: "New sign-ups are closed right now." },
+};
+const authMessage = (code: string | undefined, lang: "tr" | "en") => (code ? AUTH_ERRORS[code]?.[lang] : undefined);
+
 export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
   const { ui, t, lang } = useLang();
   const router = useRouter();
@@ -54,7 +65,7 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
     if (isLogin) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        setError(error.code === "email_not_confirmed" ? ui.authNotConfirmed : error.code === "invalid_credentials" ? ui.authInvalid : error.message || ui.authGeneric);
+        setError(error.code === "email_not_confirmed" ? ui.authNotConfirmed : error.code === "invalid_credentials" ? ui.authInvalid : authMessage(error.code, lang) || ui.authGeneric);
         setLoading(false);
         return;
       }
@@ -73,7 +84,7 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
     });
     setLoading(false);
     if (error) {
-      setError(error.message || ui.authGeneric);
+      setError(authMessage(error.code, lang) || ui.authGeneric);
       return;
     }
     if (data.session) {

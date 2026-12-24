@@ -30,6 +30,12 @@ async function companyRow(slug: string) {
   return data;
 }
 
+/** Sample jobs share the exact timestamp of the account's seed marker (one transaction). They are never public. */
+export async function sampleStamp(ownerId: string): Promise<string | null> {
+  const { data } = await createAdminClient().from("workspace_seeds").select("seeded_at").eq("user_id", ownerId).maybeSingle();
+  return data?.seeded_at ?? null;
+}
+
 const toJob = (j: Record<string, unknown>): PublicJob => ({
   id: j.id as string,
   title: j.title as string,
@@ -46,12 +52,13 @@ export async function getCareers(slug: string) {
   if (!row) return null;
   const { data: jobs } = await createAdminClient()
     .from("jobs")
-    .select("id,title,dept,location,type,description,requirements,opened_at")
+    .select("id,title,dept,location,type,description,requirements,opened_at,created_at")
     .eq("owner_id", row.owner_id)
     .in("status", PUBLIC_STATUSES)
     .order("opened_at", { ascending: false });
   const company: PublicCompany = { slug: row.slug, name: row.name, about: row.about, website: row.website };
-  return { company, jobs: (jobs ?? []).map(toJob) };
+  const samples = await sampleStamp(row.owner_id);
+  return { company, jobs: (jobs ?? []).filter((j) => j.created_at !== samples).map(toJob) };
 }
 
 export async function getCareersJob(slug: string, jobId: string) {
@@ -59,12 +66,12 @@ export async function getCareersJob(slug: string, jobId: string) {
   if (!row || !/^[0-9a-f-]{36}$/.test(jobId)) return null;
   const { data: job } = await createAdminClient()
     .from("jobs")
-    .select("id,title,dept,location,type,description,requirements,opened_at")
+    .select("id,title,dept,location,type,description,requirements,opened_at,created_at")
     .eq("owner_id", row.owner_id)
     .eq("id", jobId)
     .in("status", PUBLIC_STATUSES)
     .maybeSingle();
-  if (!job) return null;
+  if (!job || job.created_at === (await sampleStamp(row.owner_id))) return null;
   const company: PublicCompany = { slug: row.slug, name: row.name, about: row.about, website: row.website };
   return { company, job: toJob(job) };
 }

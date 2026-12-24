@@ -1,7 +1,8 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import type { L } from "@/lib/i18n/config";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
-import { hasAiQuota } from "@/lib/ai/route-helpers";
+import { takePublicAiQuota } from "@/lib/ai/route-helpers";
+import { sampleStamp } from "@/lib/careers";
 import { DOCX_MIME, PDF_MIME, isAiConfigured, screenResume } from "@/lib/ai/screen";
 
 /**
@@ -13,6 +14,8 @@ import { DOCX_MIME, PDF_MIME, isAiConfigured, screenResume } from "@/lib/ai/scre
 const SOURCES = new Set(["careers", "linkedin", "kariyernet", "referral", "inbound", "agency", "other"]);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 // Vercel rejects request bodies over about 4.5 MB before this code runs. Keep in step with careers-ui.tsx.
+/** Applications one company can receive per rolling day: a flood stops here instead of filling the storage. */
+const APPLY_DAILY_LIMIT = Number(process.env.APPLY_DAILY_LIMIT) || 100;
 const MAX_BYTES = 4 * 1024 * 1024;
 
 // Best-effort burst limit per IP (per server instance).
@@ -70,12 +73,19 @@ export async function POST(request: NextRequest) {
 
   const { data: job } = await db
     .from("jobs")
-    .select("id,title,status")
+    .select("id,title,status,created_at")
     .eq("id", jobId)
     .eq("owner_id", owner)
     .in("status", ["open", "interviewing"])
     .maybeSingle();
-  if (!job) return fail("job_closed", 404);
+  if (!job || job.created_at === (await sampleStamp(owner))) return fail("job_closed", 404);
+
+  const { count: received } = await db
+    .from("candidates")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", owner)
+    .gte("consent_at", new Date(Date.now() - 24 * 3600_000).toISOString());
+  if ((received ?? 0) >= APPLY_DAILY_LIMIT) return fail("company_full", 429);
 
   const { count } = await db
     .from("candidates")
@@ -116,7 +126,7 @@ export async function POST(request: NextRequest) {
   await db.from("candidates").update({ resume_path: path, resume_name: cv.name.slice(0, 200) }).eq("id", candidate.id);
 
   // Over the owner's daily AI cap: keep the application, leave it for a manual re-score tomorrow.
-  const aiAllowed = isAiConfigured() && (await hasAiQuota(db, owner));
+  const aiAllowed = isAiConfigured() && (await takePublicAiQuota(owner).catch(() => false));
   if (isAiConfigured() && !aiAllowed) await db.from("candidates").update({ ai_status: "error" }).eq("id", candidate.id);
 
   if (aiAllowed) {

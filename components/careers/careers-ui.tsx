@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Briefcase, CheckCircle2, Clock, ExternalLink, Loader2, Mail, MapPin, ShieldCheck } from "lucide-react";
 import appConfig from "@/app.config";
 import { useLang } from "@/components/i18n/language-provider";
+import { splitAbout } from "@/lib/contact-line";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -26,13 +27,6 @@ const toList = (text: string) =>
     .split(/\n|;/)
     .map((s) => s.trim().replace(/^[-•*]\s*/, ""))
     .filter(Boolean);
-
-/** The contact address lives in the about text as an "İletişim: name@host" line. */
-const CONTACT_LINE = /^[^\S\n]*(?:İletişim|Iletisim|Contact)[^\S\n]*:[^\S\n]*(\S+@\S+)[^\S\n]*$/im;
-function splitAbout(about: string) {
-  const m = about.match(CONTACT_LINE);
-  return { text: about.replace(CONTACT_LINE, "").trim(), email: m?.[1] ?? "" };
-}
 
 function Shell({ company, children }: { company: PublicCompany; children: React.ReactNode }) {
   const { lang } = useLang();
@@ -212,6 +206,7 @@ const APPLY_ERRORS: Record<string, { tr: string; en: string }> = {
   cv_type: { tr: "CV yalnızca PDF veya DOCX olabilir.", en: "The CV must be a PDF or DOCX file." },
   duplicate: { tr: "Bu pozisyona bu e-posta adresiyle zaten başvurdunuz.", en: "You've already applied to this role with this email." },
   job_closed: { tr: "Bu pozisyon artık başvuru kabul etmiyor.", en: "This position is no longer accepting applications." },
+  company_full: { tr: "Bu şirket bugün alabileceği başvuru sayısına ulaştı. Lütfen yarın tekrar deneyin.", en: "This company has reached today's application limit. Please try again tomorrow." },
   too_many: { tr: "Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.", en: "Too many attempts. Please try again shortly." },
 };
 
@@ -410,8 +405,8 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           title: "6. Verilerin aktarılması",
           body: (
             <p>
-              Verileriniz; yalnızca yukarıdaki amaçlarla ve gerekli güvenlik önlemleri alınarak, işe alım yazılımı, bulut barındırma ve yapay zekâ hizmeti sağlayıcılarına
-              ve mevzuatın izin verdiği hâllerde yetkili kamu kurumlarına aktarılabilir. Hizmet sağlayıcıların sunucuları yurt dışında bulunabilir; yurt dışına aktarım,
+              Verileriniz; yalnızca yukarıdaki amaçlarla ve gerekli güvenlik önlemleri alınarak, işe alım yazılımının kullandığı Supabase (veritabanı ve CV dosyaları),
+              Vercel (barındırma) ve Google (Gemini yapay zekâ hizmeti; CV&apos;niz analiz için iletilir) hizmetlerine ve mevzuatın izin verdiği hâllerde yetkili kamu kurumlarına aktarılabilir. Hizmet sağlayıcıların sunucuları yurt dışında bulunabilir; yurt dışına aktarım,
               KVKK m. 9&apos;da öngörülen şartlara uygun olarak yapılır.
             </p>
           ),
@@ -505,7 +500,8 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           title: "6. Transfers",
           body: (
             <p>
-              Your data may be shared, only for the purposes above and with appropriate safeguards, with recruitment-software, cloud-hosting and AI service providers and,
+              Your data may be shared, only for the purposes above and with appropriate safeguards, with the services the recruitment software runs on: Supabase (database
+              and CV files), Vercel (hosting) and Google (the Gemini AI service, which receives your CV for analysis), and,
               where the law permits, with competent public authorities. Providers&apos; servers may be located outside Türkiye; any such transfer follows the conditions of
               KVKK Art. 9.
             </p>

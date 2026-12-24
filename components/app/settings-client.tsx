@@ -1,72 +1,102 @@
 "use client";
 
-import { CheckCircle2, CircleDashed } from "lucide-react";
-import appConfig from "@/app.config";
+import { useState } from "react";
+import { CheckCircle2, CircleDashed, Loader2, Mail, Sparkles, Trash2 } from "lucide-react";
+import { Avatar } from "@/components/app/avatar";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Input, Label } from "@/components/ui/input";
-import { Icon } from "@/components/ui/icon";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { useLang } from "@/components/i18n/language-provider";
+import { useWorkspace } from "@/lib/data/workspace";
 
-export function SettingsClient({ connected }: { connected: Record<string, boolean> }) {
-  const { t, ui } = useLang();
+export function SettingsClient({ ai, mail }: { ai: boolean; mail: boolean }) {
+  const { lang, ui } = useLang();
+  const { user, jobs, candidates, live, clearSamples } = useWorkspace();
+  const tr = lang === "tr";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sampleJobs = jobs.filter((j) => j.sample).length;
+  const sampleCandidates = candidates.filter((c) => c.sample).length;
+
+  const services = [
+    { icon: Sparkles, on: ai, name: tr ? "Yapay zekâ ile CV puanlama" : "AI CV scoring", hint: tr ? "CV'leri okur ve ilan kriterlerine göre puanlar." : "Reads CVs and scores them against your role criteria." },
+    { icon: Mail, on: mail, name: tr ? "Adaylara e-posta" : "Candidate emails", hint: tr ? "Kabul ve ret e-postalarını gönderir." : "Sends accept and rejection emails." },
+  ];
+
+  async function clear() {
+    const question = tr
+      ? `${sampleJobs} örnek ilan ve ${sampleCandidates} örnek aday silinsin mi? Bu işlem geri alınamaz. Kendi eklediğin adaylar silinmez.`
+      : `Delete ${sampleJobs} sample roles and ${sampleCandidates} sample candidates? This can't be undone. Candidates you added are kept.`;
+    if (!window.confirm(question)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await clearSamples();
+    } catch (e) {
+      setError((e as { message?: string })?.message || ui.authGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Brand */}
       <Card>
         <CardHeader>
-          <CardTitle>{ui.brand}</CardTitle>
-          <p className="text-sm text-muted-foreground">{ui.brandHint}</p>
+          <CardTitle>{ui.account}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>{ui.productName}</Label>
-            <Input defaultValue={appConfig.name} readOnly />
+        <CardContent className="flex flex-wrap items-center gap-4">
+          <Avatar name={user?.name || "?"} size={48} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{user?.name || "—"}</p>
+            <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
           </div>
-          <div className="space-y-1.5">
-            <Label>{ui.domain}</Label>
-            <Input defaultValue={appConfig.domain} readOnly />
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>{ui.tagline}</Label>
-            <Input defaultValue={t(appConfig.tagline)} readOnly />
-          </div>
+          <LanguageToggle />
         </CardContent>
       </Card>
 
-      {/* Integrations */}
       <Card>
         <CardHeader>
-          <CardTitle>{ui.integrations}</CardTitle>
-          <p className="text-sm text-muted-foreground">{ui.integrationsHint}</p>
+          <CardTitle>{tr ? "Hizmetler" : "Services"}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {appConfig.integrations.map((it) => (
-            <div key={it.key} className="flex items-center gap-4 rounded-lg border border-border p-4">
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-muted text-muted-foreground">
-                <Icon name="plug" className="h-5 w-5" />
+          {services.map((s) => (
+            <div key={s.name} className="flex items-center gap-4 rounded-lg border border-border p-4">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <s.icon className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="font-medium">{it.name}</p>
-                  {it.required && <Badge tone="warning">{ui.required}</Badge>}
-                </div>
-                <p className="text-sm text-muted-foreground">{t(it.purpose)}</p>
+                <p className="font-medium">{s.name}</p>
+                <p className="text-sm text-muted-foreground">{s.hint}</p>
               </div>
-              {connected[it.key] ? (
-                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
-                  <CheckCircle2 className="h-4 w-4" /> {ui.connected}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-                  <CircleDashed className="h-4 w-4" /> {ui.demoMode}
-                </span>
-              )}
+              <span className={`inline-flex shrink-0 items-center gap-1.5 text-sm font-medium ${s.on ? "text-success" : "text-muted-foreground"}`}>
+                {s.on ? <CheckCircle2 className="h-4 w-4" /> : <CircleDashed className="h-4 w-4" />}
+                {s.on ? (tr ? "Açık" : "On") : tr ? "Kapalı" : "Off"}
+              </span>
             </div>
           ))}
         </CardContent>
       </Card>
+
+      {live && sampleJobs + sampleCandidates > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{tr ? "Örnek veriler" : "Sample data"}</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {tr
+                ? `Hesabında ${sampleJobs} örnek ilan ve ${sampleCandidates} örnek aday var. Kariyer sayfanda yayınlanmazlar.`
+                : `Your account has ${sampleJobs} sample roles and ${sampleCandidates} sample candidates. They are never published on your careers page.`}
+            </p>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={clear} disabled={busy} className="gap-2">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              {tr ? "Örnek verileri temizle" : "Clear sample data"}
+            </Button>
+            {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

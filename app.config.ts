@@ -164,7 +164,6 @@ export const appConfig: AppConfig = {
         { label: { tr: "Kariyer sayfası", en: "Careers page" }, href: "/careers", icon: "globe" },
         { label: { tr: "Ekip", en: "Team" }, href: "/team", icon: "user-plus", muted: true },
         { label: { tr: "Analitik", en: "Analytics" }, href: "/analytics", icon: "chart-no-axes-column" },
-        { label: { tr: "Entegrasyonlar", en: "Integrations" }, href: "/settings", icon: "plug" },
       ],
     },
   ],

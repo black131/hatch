@@ -34,6 +34,13 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || `https://${appConfig.domain}`),
+  openGraph: {
+    type: "website",
+    siteName: appConfig.name,
+    title: `${appConfig.name} — ${appConfig.tagline[DEFAULT_LANG]}`,
+    description: appConfig.description[DEFAULT_LANG],
+  },
   title: `${appConfig.name} — ${appConfig.tagline[DEFAULT_LANG]}`,
   description: appConfig.description[DEFAULT_LANG],
   applicationName: appConfig.name,

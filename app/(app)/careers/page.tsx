@@ -12,6 +12,7 @@ import { useLang } from "@/components/i18n/language-provider";
 import { useWorkspace, type CompanyProfile } from "@/lib/data/workspace";
 import { SOURCE_META } from "@/lib/demo/data";
 import { formatDate } from "@/lib/utils";
+import { joinAbout, splitAbout } from "@/lib/contact-line";
 
 /** Turkish-aware slug: "Mete İK Danışmanlık" → "mete-ik-danismanlik". */
 function slugify(text: string) {
@@ -61,7 +62,9 @@ function ProfileForm({ initial, onSaved }: { initial: CompanyProfile; onSaved?: 
   const { lang } = useLang();
   const { saveCompany } = useWorkspace();
   const tr = lang === "tr";
-  const [form, setForm] = useState(initial);
+  const about = splitAbout(initial.about);
+  const [form, setForm] = useState({ ...initial, about: about.text });
+  const [contact, setContact] = useState(about.email);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -75,7 +78,7 @@ function ProfileForm({ initial, onSaved }: { initial: CompanyProfile; onSaved?: 
     setSaving(true);
     setError(null);
     try {
-      await saveCompany(form);
+      await saveCompany({ ...form, about: joinAbout(form.about, contact) });
       setSaved(true);
       onSaved?.();
     } catch (err) {
@@ -129,17 +132,32 @@ function ProfileForm({ initial, onSaved }: { initial: CompanyProfile; onSaved?: 
           <Label htmlFor="co-about">{tr ? "Şirketiniz hakkında" : "About your company"}</Label>
           <textarea
             id="co-about"
-            maxLength={2000}
+            maxLength={1850}
             rows={4}
             value={form.about}
             onChange={set("about")}
             placeholder={tr ? "Adaylara kendinizi tanıtın: ne yapıyorsunuz, nasıl bir ekipsiniz, neden sizinle çalışmalılar?" : "Tell candidates who you are, what you do and why they should join."}
             className="flex w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="co-contact">{tr ? "KVKK iletişim e-postası" : "Privacy contact email"}</Label>
+          <Input
+            id="co-contact"
+            type="email"
+            required
+            maxLength={120}
+            placeholder="info@sirketiniz.com"
+            value={contact}
+            onChange={(e) => {
+              setSaved(false);
+              setContact(e.target.value);
+            }}
+          />
           <p className="text-xs text-muted-foreground">
             {tr
-              ? "KVKK başvuruları için ayrı bir satıra “İletişim: info@sirketiniz.com” yazın. Adres aydınlatma metninde ve sayfa altında görünür."
-              : "For KVKK requests, add a line “Contact: info@yourcompany.com”. It appears in the privacy notice and the page footer."}
+              ? "Adaylar verileriyle ilgili taleplerini buraya yazar. Aydınlatma metninde ve sayfa altında görünür."
+              : "Applicants send data requests here. It appears in the privacy notice and the page footer."}
           </p>
         </div>
       </div>
@@ -166,7 +184,8 @@ export default function CareersSettingsPage() {
   const tr = lang === "tr";
   const [editing, setEditing] = useState(false);
 
-  const openJobs = jobs.filter((j) => j.status === "open" || j.status === "interviewing");
+  const openJobs = jobs.filter((j) => !j.sample && (j.status === "open" || j.status === "interviewing"));
+  const hasSamples = jobs.some((j) => j.sample);
   const applications = candidates
     .filter((c) => c.consentAt)
     .sort((a, b) => (b.appliedAt ?? "").localeCompare(a.appliedAt ?? ""))
@@ -211,6 +230,11 @@ export default function CareersSettingsPage() {
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{company.name}</p>
             <p className="truncate text-sm text-muted-foreground">{pageUrl}</p>
+            {!splitAbout(company.about).email && (
+              <p className="mt-1 text-[12.5px] text-warning-foreground">
+                {tr ? "Aydınlatma metninde iletişim adresi yok. “Profili düzenle” ile ekleyin." : "Your privacy notice has no contact address. Add one with “Edit profile”."}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-1">
             <CopyButton value={pageUrl} label={tr ? "Linki kopyala" : "Copy link"} />
@@ -230,6 +254,11 @@ export default function CareersSettingsPage() {
           <h2 className="label-mono text-muted-foreground">
             {tr ? "İlan linkleri" : "Role links"} · {openJobs.length}
           </h2>
+          {hasSamples && (
+            <p className="text-[12.5px] text-muted-foreground">
+              {tr ? "Örnek ilanlar kariyer sayfasında yayınlanmaz; yalnızca kendi açtığınız ilanlar görünür." : "Sample roles aren't published on your careers page; only roles you create appear."}
+            </p>
+          )}
           {openJobs.length === 0 && (
             <p className="rounded-2xl border border-dashed border-border px-5 py-8 text-center text-sm text-muted-foreground">
               {tr ? "Yayında açık ilan yok. " : "No open roles are live. "}

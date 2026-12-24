@@ -16,7 +16,7 @@ import {
 import appConfig from "@/app.config";
 import { Icon } from "@/components/ui/icon";
 import { Avatar } from "@/components/app/avatar";
-import { ScoreBadge, ScoreRing, scoreColor } from "@/components/app/score";
+import { ScoreRing, scoreColor } from "@/components/app/score";
 import { FlowDemo } from "@/components/marketing/flow-demo";
 import { ProductPreview } from "@/components/marketing/marks";
 import { useLang } from "@/components/i18n/language-provider";

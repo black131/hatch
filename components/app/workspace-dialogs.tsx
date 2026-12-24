@@ -782,20 +782,21 @@ function SendAcceptEmail({ interview, candidate, compact }: { interview: Intervi
 /** Rejection: explain the default mail, add an optional line, send. */
 export function RejectPanel({ candidate, onDone }: { candidate: Candidate; onDone: () => void }) {
   const { lang } = useLang();
-  const { emailCandidate, live } = useWorkspace();
+  const { emailCandidate, setRejected, live } = useWorkspace();
   const tr = lang === "tr";
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function send() {
+  async function reject(withEmail: boolean) {
     setBusy(true);
     setError(null);
     try {
-      await emailCandidate(candidate.id, { kind: "reject", extra: extra.trim() || undefined });
+      if (withEmail) await emailCandidate(candidate.id, { kind: "reject", extra: extra.trim() || undefined });
+      else await setRejected(candidate.id, true);
       onDone();
     } catch (err) {
-      setError(errorText(err, tr ? "E-posta gönderilemedi." : "Couldn't send the email."));
+      setError(errorText(err, withEmail ? (tr ? "E-posta gönderilemedi." : "Couldn't send the email.") : tr ? "Kaydedilemedi." : "Couldn't save."));
     } finally {
       setBusy(false);
     }
@@ -803,7 +804,7 @@ export function RejectPanel({ candidate, onDone }: { candidate: Candidate; onDon
 
   return (
     <div className="space-y-2.5 rounded-xl border border-destructive/30 bg-destructive/[0.04] p-3">
-      <p className="text-[12.5px] font-semibold">{tr ? `${candidate.name} adayına ret e-postası` : `Rejection email to ${candidate.name}`}</p>
+      <p className="text-[12.5px] font-semibold">{tr ? `${candidate.name} reddedilsin mi?` : `Reject ${candidate.name}?`}</p>
       <p className="text-[12px] leading-relaxed text-muted-foreground">
         {tr
           ? "Nazik, standart bir ret metni gönderilir: teşekkür, kararın pozisyonun ihtiyaçlarına dayandığı ve ileride yeniden başvuru daveti. İsterseniz aşağıya kişisel bir cümle ekleyin."
@@ -821,11 +822,14 @@ export function RejectPanel({ candidate, onDone }: { candidate: Candidate; onDon
       {!live && <p className="text-[12px] text-warning-foreground">{tr ? "Demo modunda e-posta gönderilmez." : "Emails aren't sent in demo mode."}</p>}
       {!candidate.email && <p className="text-[12px] text-warning-foreground">{tr ? "Bu adayın e-postası yok." : "No email on file."}</p>}
       {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onDone}>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onDone}>
           {tr ? "Vazgeç" : "Cancel"}
         </Button>
-        <Button type="button" disabled={busy || !live || !candidate.email} onClick={send}>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => reject(false)}>
+          {tr ? "E-postasız reddet" : "Reject without email"}
+        </Button>
+        <Button type="button" disabled={busy || !live || !candidate.email} onClick={() => reject(true)}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           {tr ? "Ret e-postasını gönder" : "Send rejection"}
         </Button>

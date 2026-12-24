@@ -10,7 +10,7 @@ export function WorkspaceNotice({ loading, error }: { loading: boolean; error: s
   if (error) {
     return (
       <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-        {lang === "tr" ? "Veriler yüklenemedi: " : "Couldn't load your data: "}
+        {lang === "tr" ? "İşlem tamamlanamadı, sayfayı yenileyip tekrar deneyin. Ayrıntı: " : "That didn't work. Reload and try again. Details: "}
         {error}
       </p>
     );

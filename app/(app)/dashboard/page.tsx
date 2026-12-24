@@ -49,13 +49,15 @@ export default function DashboardPage() {
 
   // Single source of truth for candidate state — moving cards updates it (and Supabase when live).
   const { candidates: rows, jobs, interviews, loading, error, live, setStage, openDialog } = useWorkspace();
+  // Rejected candidates leave the board and the rankings but stay in the table.
+  const active = useMemo(() => rows.filter((c) => !c.rejectedAt), [rows]);
   const [picked, setPicked] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [query, setQuery] = useState("");
 
   // Until the user picks someone, spotlight the top-scored candidate.
   const pickedExists = picked !== null && rows.some((r) => r.id === picked);
-  const selected = pickedExists ? picked : ([...rows].sort((a, b) => b.score - a.score)[0]?.id ?? null);
+  const selected = pickedExists ? picked : ([...active].sort((a, b) => b.score - a.score)[0]?.id ?? null);
   const setSelected = setPicked;
   const selectedCandidate = rows.find((c) => c.id === selected) ?? null;
 
@@ -78,16 +80,16 @@ export default function DashboardPage() {
 
   const byStage = useMemo(() => {
     const map: Record<Stage, Candidate[]> = { applied: [], screening: [], interview: [], offer: [], hired: [] };
-    for (const c of rows) map[c.stage].push(c);
+    for (const c of active) map[c.stage].push(c);
     for (const s of STAGES) map[s].sort((a, b) => b.score - a.score);
     return map;
-  }, [rows]);
+  }, [active]);
 
   const tableRows = rows
     .filter((c) => !query || c.name.toLowerCase().includes(query.toLowerCase()) || c.role.toLowerCase().includes(query.toLowerCase()))
     .sort((a, b) => b.score - a.score);
 
-  const topMatches = [...rows].sort((a, b) => b.score - a.score).slice(0, 4);
+  const topMatches = [...active].sort((a, b) => b.score - a.score).slice(0, 4);
 
   const funnelData = funnel.map((f, i) => ({
     label: t(STAGE_META[f.stage].label),
@@ -174,7 +176,7 @@ export default function DashboardPage() {
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
-                {rows.length} {lang === "tr" ? "aday" : "candidates"}
+                {active.length} {lang === "tr" ? "aday" : "candidates"}
               </span>
             </div>
 
@@ -305,7 +307,7 @@ export default function DashboardPage() {
                         <td className="py-3 pr-4">
                           <span className="inline-flex items-center gap-1.5 text-[13px]">
                             <span className="h-1.5 w-1.5 rounded-full" style={{ background: meta.color }} />
-                            {t(meta.label)}
+                            {c.rejectedAt ? (lang === "tr" ? "Reddedildi" : "Rejected") : t(meta.label)}
                           </span>
                         </td>
                         <td className="py-3 pr-4 text-[13px] text-muted-foreground">{t(SOURCE_META[c.source])}</td>

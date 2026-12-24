@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ApiError } from "@google/genai";
 import type { L } from "@/lib/i18n/config";
 import { createClient } from "@/lib/supabase/server";
+import { takeDaily } from "@/lib/usage";
 import { AiError, DOCX_MIME, PDF_MIME, errorStatus, isAiConfigured, type ScreeningJob } from "@/lib/ai/screen";
 
 /** Shared plumbing for the AI route handlers: auth, open roles, CV download. */
@@ -50,28 +51,19 @@ export async function downloadResume(supabase: Awaited<ReturnType<typeof createC
 
 /**
  * Daily AI screening cap per account, so a runaway upload or a billing-free
- * Gemini key can't be burned through. Counts CVs scored since midnight in
+ * Gemini key can't be burned through. Counts every attempt since midnight in
  * Turkey (UTC+3). Override with AI_DAILY_LIMIT.
  */
 export const AI_DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT) || 40;
 /** A CV that was just scored can't be re-scored for this long. */
 export const AI_RESCORE_COOLDOWN_MS = 5 * 60_000;
 
-function startOfTurkeyDay() {
-  const turkeyNow = new Date(Date.now() + 3 * 3600_000);
-  turkeyNow.setUTCHours(0, 0, 0, 0);
-  return new Date(turkeyNow.getTime() - 3 * 3600_000).toISOString();
-}
+/** Use one of the account's screenings for today; false when none are left. */
+export const takeAiQuota = (ownerId: string) => takeDaily(ownerId, "ai", AI_DAILY_LIMIT);
 
-/** True while the account still has screenings left today. `db` must be able to read the owner's candidates. */
-export async function hasAiQuota(db: { from: Awaited<ReturnType<typeof createClient>>["from"] }, ownerId: string) {
-  const { count } = await db
-    .from("candidates")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", ownerId)
-    .gte("ai_scored_at", startOfTurkeyDay());
-  return (count ?? 0) < AI_DAILY_LIMIT;
-}
+/** Same, for a public application: these may use only part of the day, so spam can't lock the recruiter out. */
+export const takePublicAiQuota = async (ownerId: string) =>
+  (await takeDaily(ownerId, "ai_public", Math.ceil(AI_DAILY_LIMIT * 0.6))) && (await takeAiQuota(ownerId));
 
 /** Map a thrown error to a response the client can show. */
 export function aiFailure(e: unknown) {

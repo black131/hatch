@@ -38,6 +38,7 @@ interface JobRow {
   opened_at: string;
   requirements: string | null;
   description?: string | null;
+  created_at?: string;
 }
 
 interface CandidateRow {
@@ -63,6 +64,7 @@ interface CandidateRow {
   rejected_at?: string | null;
   ai_status?: Candidate["aiStatus"];
   ai_matches?: AiMatch[];
+  created_at?: string;
 }
 
 export interface Interview {
@@ -170,12 +172,13 @@ async function fetchWorkspace() {
   const supabase = createClient();
   const load = () =>
     Promise.all([
+      supabase.from("workspace_seeds").select("seeded_at").maybeSingle(),
       supabase.from("jobs").select("*").order("opened_at", { ascending: false }),
       fetchAllCandidates(supabase),
       supabase.from("interviews").select("*").order("starts_at", { ascending: true }),
     ]);
 
-  let [jobsRes, candRes, intRes] = await load();
+  let [seedRes, jobsRes, candRes, intRes] = await load();
   if (jobsRes.error) throw jobsRes.error;
   if (candRes.error) throw candRes.error;
   if (intRes.error) throw intRes.error;
@@ -184,16 +187,19 @@ async function fetchWorkspace() {
     const { data: seeded, error } = await supabase.rpc("seed_demo_workspace");
     if (error) throw error;
     if (seeded) {
-      [jobsRes, candRes, intRes] = await load();
+      [seedRes, jobsRes, candRes, intRes] = await load();
       if (jobsRes.error) throw jobsRes.error;
       if (candRes.error) throw candRes.error;
       if (intRes.error) throw intRes.error;
     }
   }
 
+  // Everything seeded shares the marker's exact timestamp (one transaction).
+  const stamp = seedRes.data?.seeded_at as string | undefined;
+  const isSample = (r: { created_at?: string }) => Boolean(stamp) && r.created_at === stamp;
   return {
-    jobs: (jobsRes.data as JobRow[]).map(toJob),
-    candidates: (candRes.data as CandidateRow[]).map(toCandidate),
+    jobs: (jobsRes.data as JobRow[]).map((r) => ({ ...toJob(r), sample: isSample(r) })),
+    candidates: (candRes.data as CandidateRow[]).map((r) => ({ ...toCandidate(r), sample: isSample(r) })),
     interviews: (intRes.data as InterviewRow[]).map(toInterview),
   };
 }
@@ -227,6 +233,10 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? "Bu adayın geçerli bir e-posta adresi yok." : "This candidate has no valid email address.";
     case "already_rejected":
       return tr ? "Bu adaya ret e-postası zaten gönderilmiş." : "A rejection email was already sent to this candidate.";
+    case "mail_daily_limit":
+      return tr ? "Bugünlük e-posta gönderme sınırına ulaşıldı. Yarın tekrar deneyin." : "Today's email limit was reached. Try again tomorrow.";
+    case "server_error":
+      return tr ? "Sunucuda bir sorun oluştu. Biraz sonra tekrar deneyin." : "Something went wrong on the server. Try again shortly.";
     case "mail_failed":
       return tr ? `E-posta gönderilemedi: ${body.detail ?? ""}` : `Couldn't send the email: ${body.detail ?? ""}`;
     case "no_resume":
@@ -308,6 +318,10 @@ interface WorkspaceValue {
   addCandidate: (input: NewCandidateInput) => Promise<Candidate>;
   addNote: (candidateId: string, text: string) => Promise<void>;
   deleteCandidate: (id: string) => Promise<void>;
+  /** Reject (or undo it) without sending an email. */
+  setRejected: (id: string, rejected: boolean) => Promise<void>;
+  /** Delete the seeded example roles and candidates. */
+  clearSamples: () => Promise<void>;
   uploadResume: (candidateId: string, file: File) => Promise<void>;
   downloadResume: (candidate: Candidate) => Promise<void>;
   importResume: (file: File, source: Candidate["source"]) => Promise<Candidate>;
@@ -403,7 +417,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const replaceCandidate = useCallback((row: CandidateRow) => {
     const next = toCandidate(row);
-    setCandidates((rows) => (rows.some((c) => c.id === next.id) ? rows.map((c) => (c.id === next.id ? next : c)) : [next, ...rows]));
+    setCandidates((rows) => (rows.some((c) => c.id === next.id) ? rows.map((c) => (c.id === next.id ? { ...next, sample: c.sample } : c)) : [next, ...rows]));
     return next;
   }, []);
 
@@ -602,6 +616,41 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [candidates],
   );
 
+  const setRejected = useCallback(async (id: string, rejected: boolean) => {
+    const rejectedAt = rejected ? new Date().toISOString() : null;
+    if (isSupabaseConfigured) {
+      const { error } = await createClient().from("candidates").update({ rejected_at: rejectedAt }).eq("id", id);
+      if (error) throw error;
+    }
+    setCandidates((rows) => rows.map((c) => (c.id === id ? { ...c, rejectedAt } : c)));
+  }, []);
+
+  const clearSamples = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    const supabase = createClient();
+    const people = candidates.filter((c) => c.sample);
+    const roles = jobs.filter((j) => j.sample).map((j) => j.id);
+    const ids = people.map((c) => c.id);
+    const files = people.flatMap((c) => (c.resumePath ? [c.resumePath] : []));
+    if (files.length) {
+      const { error } = await supabase.storage.from("resumes").remove(files);
+      if (error) throw error;
+    }
+    if (ids.length) {
+      const { error } = await supabase.from("candidates").delete().in("id", ids);
+      if (error) throw error;
+      setCandidates((rows) => rows.filter((c) => !ids.includes(c.id)));
+      setInterviews((rows) => rows.filter((i) => !ids.includes(i.candidateId)));
+    }
+    if (roles.length) {
+      // Real candidates filed under a sample role stay; the database only clears their role link.
+      const { error } = await supabase.from("jobs").delete().in("id", roles);
+      if (error) throw error;
+      setJobs((rows) => rows.filter((j) => !roles.includes(j.id)));
+      setCandidates((rows) => rows.map((c) => (roles.includes(c.jobId) ? { ...c, jobId: "" } : c)));
+    }
+  }, [candidates, jobs]);
+
   /** Upload into <uid>/<folder>/… and return the storage path. */
   const putResume = useCallback(
     async (file: File, folder: string) => {
@@ -767,6 +816,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       addCandidate,
       addNote,
       deleteCandidate,
+      setRejected,
+      clearSamples,
       uploadResume,
       downloadResume,
       importResume,
@@ -782,7 +833,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       jobs, candidates, interviews, loading, error, aiConfigured, user, setStage, setJobStatus, updateJobText, company, saveCompany, addJob,
-      addCandidate, addNote, deleteCandidate, uploadResume, downloadResume, importResume, screenCandidate, emailCandidate, moveToJob,
+      addCandidate, addNote, deleteCandidate, setRejected, clearSamples, uploadResume, downloadResume, importResume, screenCandidate, emailCandidate, moveToJob,
       addInterview, deleteInterview, signOut, dialog,
     ],
   );

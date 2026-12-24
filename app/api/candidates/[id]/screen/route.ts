@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AI_RESCORE_COOLDOWN_MS, mimeFor, aiContext, aiFailure, downloadResume, hasAiQuota, jsonError } from "@/lib/ai/route-helpers";
+import { AI_RESCORE_COOLDOWN_MS, mimeFor, aiContext, aiFailure, downloadResume, jsonError, takeAiQuota } from "@/lib/ai/route-helpers";
 import { screenResume } from "@/lib/ai/screen";
 
 /**
@@ -25,9 +25,9 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   if (candidate.ai_scored_at && Date.now() - new Date(candidate.ai_scored_at).getTime() < AI_RESCORE_COOLDOWN_MS) {
     return jsonError("ai_cooldown", 429);
   }
-  if (!(await hasAiQuota(supabase, user.id))) return jsonError("ai_daily_limit", 429);
 
   try {
+    if (!(await takeAiQuota(user.id))) return jsonError("ai_daily_limit", 429);
     const file = await downloadResume(supabase, candidate.resume_path);
     const result = await screenResume(file, mime, jobs);
     const own = result.matches.find((m) => m.job_id === candidate.job_id);

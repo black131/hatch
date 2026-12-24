@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { DEFAULT_LANG, type Lang, type L, pick } from "@/lib/i18n/config";
 import { ui, type UIDict } from "@/lib/i18n/dict";
@@ -23,22 +24,25 @@ interface LangContextValue {
 
 const LangContext = createContext<LangContextValue | null>(null);
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
+const noSubscription = () => () => {};
+const savedLang = (): Lang | null => {
+  const saved = localStorage.getItem("lang");
+  return saved === "tr" || saved === "en" ? saved : null;
+};
 
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const [chosen, setLangState] = useState<Lang | null>(null);
+  const saved = useSyncExternalStore(noSubscription, savedLang, () => null);
+  const lang = chosen ?? saved ?? DEFAULT_LANG;
+
+  // Emails and API errors read the language from <html lang>.
   useEffect(() => {
-    const saved = localStorage.getItem("lang");
-    if (saved === "tr" || saved === "en") {
-      setLangState(saved);
-      // Emails and API errors read the language from <html lang>.
-      document.documentElement.lang = saved;
-    }
-  }, []);
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l);
     localStorage.setItem("lang", l);
-    document.documentElement.lang = l;
   }, []);
 
   const toggle = useCallback(

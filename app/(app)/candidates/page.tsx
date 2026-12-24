@@ -31,7 +31,7 @@ function CandidatesView() {
   const rows = filterJob ? allRows.filter((c) => c.jobId === filterJob.id) : allRows;
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [stageFilter, setStageFilter] = useState<Stage | "all">("all");
+  const [stageFilter, setStageFilter] = useState<Stage | "all" | "rejected">("all");
   const [page, setPage] = useState(1);
 
   const selectedCandidate = rows.find((c) => c.id === selected) ?? null;
@@ -39,7 +39,7 @@ function CandidatesView() {
   const advance = setStage;
 
   const filtered = rows
-    .filter((c) => stageFilter === "all" || c.stage === stageFilter)
+    .filter((c) => stageFilter === "all" || (stageFilter === "rejected" ? Boolean(c.rejectedAt) : c.stage === stageFilter && !c.rejectedAt))
     .filter((c) => !query || c.name.toLowerCase().includes(query.toLowerCase()) || c.role.toLowerCase().includes(query.toLowerCase()))
     .sort((a, b) => b.score - a.score);
 
@@ -102,7 +102,7 @@ function CandidatesView() {
             </button>
             {STAGES.map((s) => {
               const meta = STAGE_META[s];
-              const count = rows.filter((c) => c.stage === s).length;
+              const count = rows.filter((c) => c.stage === s && !c.rejectedAt).length;
               return (
                 <button
                   key={s}
@@ -118,6 +118,16 @@ function CandidatesView() {
                 </button>
               );
             })}
+            <button
+              onClick={() => { setStageFilter("rejected"); setPage(1); }}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                stageFilter === "rejected" ? "border-primary/40 bg-primary/[0.06] text-primary" : "border-border bg-card text-foreground/70 hover:bg-muted",
+              )}
+            >
+              {lang === "tr" ? "Reddedilenler" : "Rejected"}
+              <span className="tnum text-[11px] opacity-70">{rows.filter((c) => c.rejectedAt).length}</span>
+            </button>
           </div>
 
           {/* Table */}
@@ -162,7 +172,7 @@ function CandidatesView() {
                           <div className="flex items-center gap-2.5">
                             <Avatar name={c.name} size={32} />
                             <div className="min-w-0">
-                              <p className="font-semibold leading-tight">{c.name}</p>
+                              <p className="flex items-center gap-1.5 font-semibold leading-tight">{c.name} {c.sample && <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{lang === "tr" ? "örnek" : "sample"}</span>}</p>
                               <p className="truncate text-xs text-muted-foreground">{c.location} · {c.experience}</p>
                             </div>
                           </div>
@@ -172,7 +182,7 @@ function CandidatesView() {
                         <td className="py-3 pr-4">
                           <span className="inline-flex items-center gap-1.5 text-[13px]">
                             <span className="h-1.5 w-1.5 rounded-full" style={{ background: meta.color }} />
-                            {t(meta.label)}
+                            {c.rejectedAt ? (lang === "tr" ? "Reddedildi" : "Rejected") : t(meta.label)}
                           </span>
                         </td>
                         <td className="py-3 pr-4 text-[13px] text-muted-foreground">{t(SOURCE_META[c.source])}</td>

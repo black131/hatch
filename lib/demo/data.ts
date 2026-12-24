@@ -67,7 +67,9 @@ export interface Candidate {
   linkedin?: string;
   /** When the applicant accepted the privacy notice (careers-page applications). */
   consentAt?: string | null;
-  /** Set when a rejection email went out. */
+  /** Seeded example, not a real person. */
+  sample?: boolean;
+  /** Set when the candidate was rejected, with or without an email. */
   rejectedAt?: string | null;
   /** Whether the score/skills came from the AI ("done") or the recruiter. */
   aiStatus?: "none" | "done" | "error";
@@ -368,6 +370,8 @@ export const candidates: Candidate[] = [
 
 /* ── Jobs / open roles ──────────────────────────────────────────────────────── */
 export interface Job {
+  /** Seeded example: never published on the careers page. */
+  sample?: boolean;
   id: string;
   title: string;
   dept: L;

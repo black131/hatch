@@ -31,7 +31,7 @@ export function CandidateDrawer({
   spotlight?: boolean;
 }) {
   const { t, lang } = useLang();
-  const { addNote, deleteCandidate, uploadResume, downloadResume, screenCandidate, moveToJob, openDialog, interviews, jobs, aiConfigured, live } = useWorkspace();
+  const { addNote, deleteCandidate, setRejected, uploadResume, downloadResume, screenCandidate, moveToJob, openDialog, interviews, jobs, aiConfigured, live } = useWorkspace();
   const fileInput = useRef<HTMLInputElement>(null);
   const candidateInterviews = interviews.filter((i) => i.candidateId === candidate.id);
   const bestMatch = candidate.aiMatches?.[0];
@@ -44,7 +44,7 @@ export function CandidateDrawer({
   const tr = lang === "tr";
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState<"note" | "delete" | "upload" | "download" | "screen" | "move" | null>(null);
+  const [busy, setBusy] = useState<"note" | "delete" | "upload" | "download" | "screen" | "move" | "reject" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function saveNote(e: React.FormEvent) {
@@ -355,9 +355,16 @@ export function CandidateDrawer({
         )}
 
         {candidate.rejectedAt && (
-          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12.5px] font-medium text-destructive">
-            {tr ? "Ret e-postası gönderildi" : "Rejection sent"} · {formatDate(candidate.rejectedAt, { day: "2-digit", month: "short" }, lang)}
-          </p>
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12.5px] font-medium text-destructive">
+            <span>{tr ? "Reddedildi" : "Rejected"} · {formatDate(candidate.rejectedAt, { day: "2-digit", month: "short" }, lang)}</span>
+            <button
+              onClick={() => act("reject", () => setRejected(candidate.id, false), tr ? "Geri alınamadı." : "Couldn't undo.")}
+              disabled={busy !== null}
+              className="cursor-pointer underline underline-offset-2 disabled:opacity-50"
+            >
+              {tr ? "Geri al" : "Undo"}
+            </button>
+          </div>
         )}
         {rejecting && <RejectPanel candidate={candidate} onDone={() => setRejecting(false)} />}
 
@@ -387,7 +394,7 @@ export function CandidateDrawer({
             className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border py-2 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-muted"
           >
             <Mail className="h-3.5 w-3.5" />
-            {tr ? "Adayı reddet · e-posta gönder" : "Reject · send email"}
+            {tr ? "Adayı reddet" : "Reject"}
           </button>
         )}
         <button
