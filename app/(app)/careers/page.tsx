@@ -334,7 +334,7 @@ export default function CareersSettingsPage() {
                   {c.aiStatus === "done" ? (
                     <ScoreBadge score={c.score} />
                   ) : (
-                    <span className="text-[11px] text-muted-foreground">{c.aiStatus === "error" ? (tr ? "AI hatası" : "AI error") : tr ? "Değerlendiriliyor" : "Screening"}</span>
+                    <span className="text-[11px] text-muted-foreground">{c.aiStatus === "error" ? (tr ? "AI hatası" : "AI error") : !(c.notes ?? []).some((n) => n.aiConsent) ? (tr ? "İnceleyin" : "To review") : tr ? "Değerlendiriliyor" : "Screening"}</span>
                   )}
                 </Link>
               ))}

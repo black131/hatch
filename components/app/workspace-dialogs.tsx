@@ -370,7 +370,7 @@ function NewCandidateDialog({ onClose }: { onClose: () => void }) {
               {aiConfigured && (
                 <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
                   <input type="checkbox" name="screen" defaultChecked className="h-4 w-4 accent-[var(--color-primary)]" />
-                  {tr ? "CV yüklenirse AI ile puanla (skor ve özetin yerini alır)" : "If a CV is attached, score it with AI (replaces score and summary)"}
+                  {tr ? "CV yüklenirse AI ile puanla: CV Google Gemini'ye gönderilir, skor ve özetin yerini alır" : "If a CV is attached, score it with AI: it is sent to Google Gemini and replaces score and summary"}
                 </label>
               )}
             </div>
@@ -397,7 +397,7 @@ type ImportRow = { file: File; status: "queued" | "working" | "done" | "error"; 
 
 function ImportResumesDialog({ onClose }: { onClose: () => void }) {
   const { lang, t } = useLang();
-  const { importResume, aiConfigured, jobs, live } = useWorkspace();
+  const { importResume, aiConfigured, cvStays, jobs, live } = useWorkspace();
   const tr = lang === "tr";
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [source, setSource] = useState<Candidate["source"]>("inbound");
@@ -435,7 +435,7 @@ function ImportResumesDialog({ onClose }: { onClose: () => void }) {
   }
 
   const pending = rows.some((r) => r.status === "queued" || r.status === "error");
-  const blocked = !live ? (tr ? "CV içe aktarmak için giriş yapmış olmanız gerekir." : "Sign in to import CVs.") : !aiConfigured ? (tr ? "AI henüz bağlı değil. Yönetici Gemini API anahtarını eklediğinde bu özellik açılır." : "AI isn't connected yet. It turns on once the Gemini API key is added.") : openJobs.length === 0 ? (tr ? "Eşleştirme için önce açık bir ilan oluşturun." : "Create an open role first to match against.") : null;
+  const blocked = !live ? (tr ? "CV içe aktarmak için giriş yapmış olmanız gerekir." : "Sign in to import CVs.") : cvStays ? (tr ? "CV'ler şirketinizin kendi sunucusunda kalıyor ve yapay zekâya gönderilmiyor. Bu yüzden toplu aktarma kapalı. Adayı \"Aday ekle\" ile, CV'siyle birlikte ekleyin." : "CVs stay on your company's own server and are not sent to the AI, so bulk import is off. Use \"Add candidate\" and attach the CV there.") : !aiConfigured ? (tr ? "AI henüz bağlı değil. Yönetici Gemini API anahtarını eklediğinde bu özellik açılır." : "AI isn't connected yet. It turns on once the Gemini API key is added.") : openJobs.length === 0 ? (tr ? "Eşleştirme için önce açık bir ilan oluşturun." : "Create an open role first to match against.") : null;
 
   return (
     <Modal
@@ -470,6 +470,12 @@ function ImportResumesDialog({ onClose }: { onClose: () => void }) {
             <p className="text-xs text-muted-foreground">{tr ? "PDF veya DOCX · dosya başına 10 MB · tek seferde 30 dosya" : "PDF or DOCX · 10 MB each · up to 30 files"}</p>
             <input ref={inputRef} type="file" accept=".pdf,.docx" multiple hidden onChange={(e) => addFiles(e.target.files)} />
           </div>
+
+          <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+            {tr
+              ? "CV'nin tamamı puanlama için yurt dışındaki Google Gemini'ye gönderilir. Yalnızca bilgilendirdiğiniz adayların CV'lerini yükleyin; sağlık, dernek veya sendika üyeliği gibi özel nitelikli bilgi içerenleri yüklemeyin."
+              : "The whole CV is sent to Google Gemini, outside Türkiye, to be scored. Only upload CVs of people you have informed, and none with sensitive details such as health or union membership."}
+          </p>
 
           <div className="flex items-center gap-3">
             <Label htmlFor="import-source" className="shrink-0">{tr ? "Kaynak" : "Source"}</Label>

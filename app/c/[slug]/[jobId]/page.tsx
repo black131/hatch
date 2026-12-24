@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JobAd } from "@/components/careers/careers-ui";
 import { getCareersJob, sourceFromParam } from "@/lib/careers";
+import { isPublicAiOn } from "@/lib/ai/public";
 
 type Props = { params: Promise<{ slug: string; jobId: string }>; searchParams: Promise<{ kaynak?: string }> };
 
@@ -26,5 +27,5 @@ export default async function JobPage({ params, searchParams }: Props) {
   const data = await getCareersJob(slug, jobId);
   if (!data) notFound();
   const query = kaynak ? `?kaynak=${encodeURIComponent(kaynak)}` : "";
-  return <JobAd company={data.company} job={data.job} source={sourceFromParam(kaynak)} query={query} />;
+  return <JobAd company={data.company} job={data.job} source={sourceFromParam(kaynak)} query={query} ai={isPublicAiOn() && !data.company.cvHost} />;
 }

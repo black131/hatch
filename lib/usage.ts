@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * app_metadata, which only the service role can write, so an account can't reset
  * its own limits by editing or deleting rows. Days follow Turkey time (UTC+3).
  */
-type Counter = "mail" | "ai" | "ai_public";
+type Counter = "mail" | "ai" | "ai_public" | "cv_link";
 type Usage = { day?: string } & Partial<Record<Counter, number>>;
 
 const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);

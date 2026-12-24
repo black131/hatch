@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+/** Companies that keep CVs on their own server (lib/cv-store.ts): browsers may upload there, and their own address opens their careers page. */
+const cvStores = JSON.parse(process.env.CV_STORES?.trim() || "[]") as { url: string; host?: string; slug?: string }[];
+
 const isDev = process.env.NODE_ENV !== "production";
 
 /**
@@ -14,7 +17,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' https://*.supabase.co wss://*.supabase.co${isDev ? " ws: http://localhost:*" : ""}`,
+  `connect-src 'self' https://*.supabase.co wss://*.supabase.co${cvStores.map((s) => ` ${new URL(s.url).origin}`).join("")}${isDev ? " ws: http://localhost:*" : ""}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -33,6 +36,23 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname),
+  },
+  async redirects() {
+    return [
+      ["/privacy", "/gizlilik"],
+      ["/gizlilik-politikasi", "/gizlilik"],
+      ["/terms", "/kosullar"],
+      ["/kullanim-kosullari", "/kosullar"],
+      ["/cookies", "/cerez"],
+      ["/cerez-politikasi", "/cerez"],
+    ].map(([source, destination]) => ({ source, destination, permanent: false }));
+  },
+  async rewrites() {
+    return {
+      beforeFiles: cvStores.flatMap((s) => (s.host && s.slug ? [{ source: "/", has: [{ type: "host" as const, value: s.host }], destination: `/c/${s.slug}` }] : [])),
+      afterFiles: [],
+      fallback: [],
+    };
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

@@ -25,7 +25,7 @@ export default function CandidatesPage() {
 
 function CandidatesView() {
   const { t, lang } = useLang();
-  const { candidates: allRows, jobs, loading, error, setStage, openDialog } = useWorkspace();
+  const { cvStays, candidates: allRows, jobs, loading, error, setStage, openDialog } = useWorkspace();
   const jobFilter = useSearchParams().get("job");
   const filterJob = jobFilter ? jobs.find((j) => j.id === jobFilter) : undefined;
   const rows = filterJob ? allRows.filter((c) => c.jobId === filterJob.id) : allRows;
@@ -56,7 +56,7 @@ function CandidatesView() {
             <div>
               <h1 className="font-display text-2xl font-bold tracking-tight">{lang === "tr" ? "Adaylar" : "Candidates"}</h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {lang === "tr" ? "Yapay zekâ uyum puanına göre sıralanmış tüm adaylar." : "Every candidate, ranked by AI match score."}
+                {cvStays ? (lang === "tr" ? "Tüm adaylarınız. Kayıtlar ve CV'ler şirketinizin kendi sunucusunda." : "All your candidates. Records and CVs are on your company's own server.") : lang === "tr" ? "Yapay zekâ uyum puanına göre sıralanmış tüm adaylar." : "Every candidate, ranked by AI match score."}
               </p>
             </div>
             <button
@@ -173,7 +173,7 @@ function CandidatesView() {
                             <Avatar name={c.name} size={32} />
                             <div className="min-w-0">
                               <p className="flex items-center gap-1.5 font-semibold leading-tight">{c.name} {c.sample && <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">{lang === "tr" ? "örnek" : "sample"}</span>}</p>
-                              <p className="truncate text-xs text-muted-foreground">{c.location} · {c.experience}</p>
+                              <p className="truncate text-xs text-muted-foreground">{[c.location, c.experience].filter(Boolean).join(" · ")}</p>
                             </div>
                           </div>
                         </td>

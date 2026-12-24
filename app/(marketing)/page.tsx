@@ -224,7 +224,7 @@ const HIGHLIGHTS: { icon: typeof Mail; title: L; body: L }[] = [
   {
     icon: ShieldCheck,
     title: { tr: "Verilerin sana özel", en: "Your data stays yours" },
-    body: { tr: "Aday verileri yalnızca senin hesabında durur. Başvuru formunda KVKK aydınlatma metni yer alır.", en: "Candidate data stays in your account only. The application form carries a privacy notice." },
+    body: { tr: "Aday kayıtlarını yalnızca senin hesabın görür. Hangi verinin hangi hizmete gittiği KVKK metninde açıkça yazar.", en: "Only your account sees your candidate records. The privacy notice says plainly which data goes to which service." },
   },
 ];
 
@@ -504,8 +504,8 @@ export default function LandingPage() {
     faqSub: { tr: "Başlamadan önce en çok merak edilenler.", en: "What people ask before they start." } as L,
     ctaTitle: { tr: "Bir sonraki işe alımını bugün başlat", en: "Start your next hire today" } as L,
     ctaSub: {
-      tr: "Ücretsiz hesap aç, ilk ilanını yayınla ve gelen ilk başvuruyu puanla.",
-      en: "Create a free account, publish your first role and score the first application.",
+      tr: "Ücretsiz hesap aç, ilk ilanını yayınla ve ilk CV'yi puanla.",
+      en: "Create a free account, publish your first role and score the first CV.",
     } as L,
     liveFlow: { tr: "Canlı akış", en: "Live flow" } as L,
     screenEyebrow: { tr: "Yapay zekâ puanı", en: "AI screening" } as L,

@@ -67,6 +67,7 @@ interface CandidateRow {
   ai_status?: Candidate["aiStatus"];
   ai_matches?: AiMatch[];
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface Interview {
@@ -128,6 +129,7 @@ const toCandidate = (r: CandidateRow): Candidate => ({
   rejectedAt: r.rejected_at ?? null,
   aiStatus: r.ai_status ?? "none",
   aiMatches: r.ai_matches ?? [],
+  updatedAt: r.updated_at,
 });
 
 const toInterview = (r: InterviewRow): Interview => ({
@@ -151,29 +153,17 @@ async function fileHash(file: File) {
   return Array.from(new Uint8Array(digest).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Storage-safe file name: ASCII letters, digits, dot, dash, underscore. */
-const safeName = (name: string) =>
-  name
-    .normalize("NFKD")
-    .replace(/[^\w.-]+/g, "_")
-    .replace(/_+/g, "_")
-    .slice(-120);
-
-/** Supabase returns at most 1000 rows per request; read every page so nothing is silently cut off. */
-async function fetchAllCandidates(supabase: ReturnType<typeof createClient>) {
-  const size = 1000;
-  const rows: CandidateRow[] = [];
-  for (let from = 0; ; from += size) {
-    const { data, error } = await supabase
-      .from("candidates")
-      .select("*")
-      .order("score", { ascending: false })
-      .order("id", { ascending: true })
-      .range(from, from + size - 1);
-    if (error) return { data: null, error } as const;
-    rows.push(...(data as CandidateRow[]));
-    if (data.length < size) return { data: rows, error: null } as const;
-  }
+/**
+ * Candidate data goes through /api/people rather than straight to the database, so
+ * that every view and change ends up in the access log.
+ */
+async function people<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const res = await fetch(`/api/people${path}`, {
+    method,
+    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  if (!res.ok) throw new Error(await apiError(res, document.documentElement.lang === "en" ? "en" : "tr"));
+  return (await res.json()) as T;
 }
 
 async function fetchWorkspace() {
@@ -182,23 +172,18 @@ async function fetchWorkspace() {
     Promise.all([
       supabase.from("workspace_seeds").select("seeded_at").maybeSingle(),
       supabase.from("jobs").select("*").order("opened_at", { ascending: false }),
-      fetchAllCandidates(supabase),
-      supabase.from("interviews").select("*").order("starts_at", { ascending: true }),
+      people<{ candidates: CandidateRow[]; interviews: InterviewRow[]; ownServer: boolean }>(""),
     ]);
 
-  let [seedRes, jobsRes, candRes, intRes] = await load();
+  let [seedRes, jobsRes, own] = await load();
   if (jobsRes.error) throw jobsRes.error;
-  if (candRes.error) throw candRes.error;
-  if (intRes.error) throw intRes.error;
 
-  if (jobsRes.data.length === 0 && candRes.data.length === 0) {
+  if (!own.ownServer && jobsRes.data.length === 0 && own.candidates.length === 0) {
     const { data: seeded, error } = await supabase.rpc("seed_demo_workspace");
     if (error) throw error;
     if (seeded) {
-      [seedRes, jobsRes, candRes, intRes] = await load();
+      [seedRes, jobsRes, own] = await load();
       if (jobsRes.error) throw jobsRes.error;
-      if (candRes.error) throw candRes.error;
-      if (intRes.error) throw intRes.error;
     }
   }
 
@@ -207,8 +192,8 @@ async function fetchWorkspace() {
   const isSample = (r: { created_at?: string }) => Boolean(stamp) && r.created_at === stamp;
   return {
     jobs: (jobsRes.data as JobRow[]).map((r) => ({ ...toJob(r), sample: isSample(r) })),
-    candidates: (candRes.data as CandidateRow[]).map((r) => ({ ...toCandidate(r), sample: isSample(r) })),
-    interviews: (intRes.data as InterviewRow[]).map(toInterview),
+    candidates: own.candidates.map((r) => ({ ...toCandidate(r), sample: isSample(r) })),
+    interviews: own.interviews.map(toInterview),
   };
 }
 
@@ -227,6 +212,10 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? "Bugünlük yapay zekâ puanlama sınırına ulaşıldı. Yarın tekrar deneyin." : "Today's AI screening limit was reached. Try again tomorrow.";
     case "ai_cooldown":
       return tr ? "Bu CV az önce puanlandı. Birkaç dakika sonra tekrar deneyin." : "This CV was just scored. Try again in a few minutes.";
+    case "cv_stays":
+      return tr ? "CV'ler şirketinizin kendi sunucusunda kalıyor, yapay zekâya gönderilmiyor." : "CVs stay on your company's own server and are not sent to the AI.";
+    case "no_ai_consent":
+      return tr ? "Bu adayın, CV'sinin yapay zekâya gönderilmesi için onayı yok. CV'yi kendiniz inceleyin." : "There is no consent from this applicant for AI screening. Review the CV yourself.";
     case "ai_refused":
       return tr ? "AI bu dosyayı değerlendiremedi." : "AI couldn't assess this file.";
     case "duplicate_candidate":
@@ -255,6 +244,8 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? "Kabul ve ret e-postası ancak mülakat bittikten sonra gönderilebilir." : "Accept and reject emails can only be sent after the interview.";
     case "mail_daily_limit":
       return tr ? "Bugünlük e-posta gönderme sınırına ulaşıldı. Yarın tekrar deneyin." : "Today's email limit was reached. Try again tomorrow.";
+    case "company_server":
+      return tr ? "Şirketinizin sunucusuna ulaşılamıyor. Aday kayıtları orada durduğu için şu an gösterilemiyor veya kaydedilemiyor. Biraz sonra yeniden deneyin." : "Your company's server can't be reached. Candidate records are kept there, so they can't be shown or saved right now. Try again shortly.";
     case "server_error":
       return tr ? "Sunucuda bir sorun oluştu. Biraz sonra tekrar deneyin." : "Something went wrong on the server. Try again shortly.";
     case "mail_failed":
@@ -339,6 +330,8 @@ interface WorkspaceValue {
   error: string | null;
   live: boolean;
   aiConfigured: boolean;
+  /** This account's applicant data stays on its own server, so the AI is off for good, not by mistake. */
+  cvStays: boolean;
   user: WorkspaceUser | null;
   setStage: (id: string, stage: Stage) => void;
   setJobStatus: (id: string, status: Job["status"]) => void;
@@ -389,6 +382,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState<WorkspaceUser | null>(isSupabaseConfigured ? null : DEMO_USER);
   const [aiConfigured, setAiConfigured] = useState(false);
+  const [cvStays, setCvStays] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [company, setCompany] = useState<CompanyProfile | null>(null);
 
@@ -414,8 +408,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
     fetch("/api/ai/status")
       .then((r) => (r.ok ? r.json() : { configured: false }))
-      .then((s: { configured?: boolean }) => {
-        if (!cancelled) setAiConfigured(Boolean(s.configured));
+      .then((s: { configured?: boolean; cvStays?: boolean }) => {
+        if (cancelled) return;
+        setAiConfigured(Boolean(s.configured));
+        setCvStays(Boolean(s.cvStays));
       })
       .catch(() => {});
 
@@ -466,19 +462,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (running || document.visibilityState !== "visible") return;
       running = true;
       try {
-        const db = createClient();
-        const { data } = await db
-          .from("candidates")
-          .select("id,ai_status")
-          .not("consent_at", "is", null)
-          .order("consent_at", { ascending: false })
-          .limit(50);
-        const changed = (data ?? [])
+        const { recent } = await people<{ recent: { id: string; ai_status: Candidate["aiStatus"] }[] }>("/candidates");
+        const changed = recent
           .filter((r) => (known.current.find((c) => c.id === r.id)?.aiStatus ?? null) !== r.ai_status)
           .map((r) => r.id as string);
         if (changed.length === 0 || cancelled) return;
-        const { data: rows } = await db.from("candidates").select("*").in("id", changed);
-        if (!cancelled) (rows as CandidateRow[] | null)?.forEach(replaceCandidate);
+        const { candidates: rows } = await people<{ candidates: CandidateRow[] }>(`/candidates?ids=${changed.join(",")}`);
+        if (!cancelled) rows.forEach(replaceCandidate);
       } catch {
         // Offline or a brief outage: the next tick tries again.
       } finally {
@@ -505,16 +495,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       }),
     );
     if (!isSupabaseConfigured) return;
-    createClient()
-      .from("candidates")
-      .update({ stage })
-      .eq("id", id)
-      .then(({ error }) => {
-        if (!error || !previous) return;
-        const revertTo = previous;
-        setCandidates((rows) => rows.map((c) => (c.id === id ? { ...c, stage: revertTo } : c)));
-        setError(error.message);
-      });
+    people(`/candidates/${id}`, "PATCH", { stage }).catch((e: Error) => {
+      if (!previous) return;
+      const revertTo = previous;
+      setCandidates((rows) => rows.map((c) => (c.id === id ? { ...c, stage: revertTo } : c)));
+      setError(e.message);
+    });
   }, []);
 
   const setJobStatus = useCallback((id: string, status: Job["status"]) => {
@@ -556,10 +542,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const { error } = await db.from("jobs").update(patch).eq("id", id);
       if (error) throw error;
       // Candidates carry the role's name; emails and invites print it.
-      if (renamed) {
-        const { error: roleError } = await db.from("candidates").update({ role: patch.title }).eq("job_id", id);
-        if (roleError) throw roleError;
-      }
+      if (renamed) await people("/roles", "POST", { jobIds: [id] });
     }
     setJobs((rows) => rows.map((j) => (j.id === id ? { ...j, ...patch } : j)));
     if (renamed) setCandidates((rows) => rows.map((c) => (c.jobId === id ? { ...c, role: patch.title } : c)));
@@ -622,9 +605,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         summary: both(input.summary.trim()),
       };
       if (isSupabaseConfigured) {
-        const { data, error } = await createClient().from("candidates").insert(fields).select().single();
-        if (error) throw error;
-        return replaceCandidate(data as CandidateRow);
+        const { candidate } = await people<{ candidate: CandidateRow }>("/candidates", "POST", {
+          jobId: fields.job_id,
+          name: fields.name,
+          email: fields.email,
+          score: fields.score,
+          source: fields.source,
+          location: fields.location,
+          experience: fields.experience,
+          summary: input.summary,
+        });
+        return replaceCandidate(candidate);
       }
       return replaceCandidate({ ...fields, id: `cand-${Date.now()}`, applied_at: new Date().toISOString(), skills: [], notes: [] });
     },
@@ -635,59 +626,39 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     async (candidateId: string, text: string) => {
       const current = candidates.find((c) => c.id === candidateId);
       if (!current) return;
-      const note = { who: user?.name || user?.email || "—", at: new Date().toISOString(), text: both(text.trim()) };
-      const notes = [...(current.notes ?? []), note];
       if (isSupabaseConfigured) {
-        const { error } = await createClient().from("candidates").update({ notes }).eq("id", candidateId);
-        if (error) throw error;
+        const { candidate } = await people<{ candidate: CandidateRow }>(`/candidates/${candidateId}`, "PATCH", { note: text });
+        replaceCandidate(candidate);
+        return;
       }
-      setCandidates((rows) => rows.map((c) => (c.id === candidateId ? { ...c, notes } : c)));
+      const note = { who: user?.name || user?.email || "—", at: new Date().toISOString(), text: both(text.trim()) };
+      setCandidates((rows) => rows.map((c) => (c.id === candidateId ? { ...c, notes: [...(c.notes ?? []), note] } : c)));
     },
-    [candidates, user],
+    [candidates, user, replaceCandidate],
   );
 
   const deleteCandidate = useCallback(
     async (id: string) => {
-      const current = candidates.find((c) => c.id === id);
-      if (isSupabaseConfigured) {
-        const supabase = createClient();
-        // CV first: if this fails the candidate stays listed and can be retried, so no CV is left behind unseen.
-        if (current?.resumePath) {
-          const { error: fileError } = await supabase.storage.from("resumes").remove([current.resumePath]);
-          if (fileError) throw fileError;
-        }
-        const { error } = await supabase.from("candidates").delete().eq("id", id);
-        if (error) throw error;
-      }
+      if (isSupabaseConfigured) await people("/candidates", "DELETE", { ids: [id] });
       setCandidates((rows) => rows.filter((c) => c.id !== id));
       setInterviews((rows) => rows.filter((i) => i.candidateId !== id));
     },
-    [candidates],
+    [],
   );
 
   const setRejected = useCallback(async (id: string, rejected: boolean) => {
     const rejectedAt = rejected ? new Date().toISOString() : null;
-    if (isSupabaseConfigured) {
-      const { error } = await createClient().from("candidates").update({ rejected_at: rejectedAt }).eq("id", id);
-      if (error) throw error;
-    }
+    if (isSupabaseConfigured) await people(`/candidates/${id}`, "PATCH", { rejected });
     setCandidates((rows) => rows.map((c) => (c.id === id ? { ...c, rejectedAt } : c)));
   }, []);
 
   const clearSamples = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     const supabase = createClient();
-    const people = candidates.filter((c) => c.sample);
     const roles = jobs.filter((j) => j.sample).map((j) => j.id);
-    const ids = people.map((c) => c.id);
-    const files = people.flatMap((c) => (c.resumePath ? [c.resumePath] : []));
-    if (files.length) {
-      const { error } = await supabase.storage.from("resumes").remove(files);
-      if (error) throw error;
-    }
+    const ids = candidates.filter((c) => c.sample).map((c) => c.id);
     if (ids.length) {
-      const { error } = await supabase.from("candidates").delete().in("id", ids);
-      if (error) throw error;
+      await people("/candidates", "DELETE", { ids });
       setCandidates((rows) => rows.filter((c) => !ids.includes(c.id)));
       setInterviews((rows) => rows.filter((i) => !ids.includes(i.candidateId)));
     }
@@ -700,17 +671,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [candidates, jobs]);
 
-  /** Upload into <uid>/<folder>/… and return the storage path. */
+  /** Upload to an address the server hands out and return the storage path. */
   const putResume = useCallback(
-    async (file: File, folder: string) => {
+    async (file: File, candidateId: string | null) => {
       const tr = lang() === "tr";
       if (!isSupabaseConfigured || !user || user.id === "demo") throw new Error(tr ? "CV yüklemek için giriş yapın." : "Sign in to upload CVs.");
       const contentType = resumeContentType(file);
       if (!contentType) throw new Error(tr ? "Yalnızca PDF ve DOCX desteklenir." : "Only PDF and DOCX are supported.");
       if (file.size > MAX_RESUME_BYTES) throw new Error(tr ? "Dosya 10 MB'tan büyük olamaz." : "The file must be 10 MB or smaller.");
-      const path = `${user.id}/${folder}/${await fileHash(file)}-${Date.now()}-${safeName(file.name)}`;
-      const { error } = await createClient().storage.from("resumes").upload(path, file, { contentType, upsert: false });
-      if (error) throw error;
+      const { path, url, method } = await people<{ path: string; url: string; method: string }>("/uploads", "POST", { candidateId, hash: await fileHash(file), ext: file.name.split(".").pop()!.toLowerCase() });
+      const res = await fetch(url, { method, headers: { "Content-Type": contentType }, body: file });
+      if (!res.ok) throw new Error(tr ? "CV yüklenemedi. Tekrar deneyin." : "Couldn't upload the CV. Try again.");
       return path;
     },
     [user],
@@ -718,34 +689,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const uploadResume = useCallback(
     async (candidateId: string, file: File) => {
-      const previous = candidates.find((c) => c.id === candidateId)?.resumePath;
       const path = await putResume(file, candidateId);
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("candidates")
-        .update({ resume_path: path, resume_name: file.name.slice(0, 200) })
-        .eq("id", candidateId)
-        .select()
-        .single();
-      if (error) throw error;
-      replaceCandidate(data as CandidateRow);
-      if (previous && previous !== path) await supabase.storage.from("resumes").remove([previous]);
+      const { candidate } = await people<{ candidate: CandidateRow }>(`/candidates/${candidateId}/cv`, "PUT", { path, name: file.name });
+      replaceCandidate(candidate);
     },
-    [candidates, putResume, replaceCandidate],
+    [putResume, replaceCandidate],
   );
 
   const downloadResume = useCallback(async (candidate: Candidate) => {
     if (!candidate.resumePath) return;
-    const { data, error } = await createClient()
-      .storage.from("resumes")
-      .createSignedUrl(candidate.resumePath, 60, { download: candidate.resumeName || true });
-    if (error || !data) throw error ?? new Error("download_failed");
-    window.location.assign(data.signedUrl);
+    const { url } = await people<{ url: string }>(`/candidates/${candidate.id}/cv`);
+    window.location.assign(url);
   }, []);
 
   const sendImport = useCallback(
     async (file: File, source: Candidate["source"]) => {
-      const path = await putResume(file, "inbox");
+      const path = await putResume(file, null);
       const res = await fetch("/api/candidates/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -753,7 +712,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       });
       if (!res.ok) {
         const message = await apiError(res, lang());
-        await createClient().storage.from("resumes").remove([path]);
+        await people("/uploads", "DELETE", { path }).catch(() => {});
         throw new Error(message);
       }
       const { candidate } = (await res.json()) as { candidate: CandidateRow };
@@ -813,11 +772,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const job = jobs.find((j) => j.id === jobId);
       if (!current || !job) return;
       const match = current.aiMatches?.find((m) => m.job_id === jobId);
-      const patch = { job_id: jobId, role: job.title, ...(match ? { score: match.score } : {}) };
-      if (isSupabaseConfigured) {
-        const { error } = await createClient().from("candidates").update(patch).eq("id", candidateId);
-        if (error) throw error;
-      }
+      if (isSupabaseConfigured) await people(`/candidates/${candidateId}`, "PATCH", { jobId });
       setCandidates((rows) =>
         rows.map((c) => (c.id === candidateId ? { ...c, jobId, role: job.title, score: match?.score ?? c.score } : c)),
       );
@@ -840,9 +795,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       };
       let interview: Interview;
       if (isSupabaseConfigured) {
-        const { data, error } = await createClient().from("interviews").insert(fields).select().single();
-        if (error) throw error;
-        interview = toInterview(data as InterviewRow);
+        const { interview: row } = await people<{ interview: InterviewRow }>("/interviews", "POST", { ...input });
+        interview = toInterview(row);
       } else {
         interview = toInterview({ ...fields, id: `int-${Date.now()}` });
       }
@@ -855,10 +809,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteInterview = useCallback(async (id: string) => {
-    if (isSupabaseConfigured) {
-      const { error } = await createClient().from("interviews").delete().eq("id", id);
-      if (error) throw error;
-    }
+    if (isSupabaseConfigured) await people(`/interviews/${id}`, "DELETE");
     setInterviews((rows) => rows.filter((i) => i.id !== id));
   }, []);
 
@@ -875,6 +826,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       error,
       live: isSupabaseConfigured,
       aiConfigured,
+      cvStays,
       user,
       setStage,
       setJobStatus,
@@ -901,7 +853,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       closeDialog: () => setDialog(null),
     }),
     [
-      jobs, candidates, interviews, loading, error, aiConfigured, user, setStage, setJobStatus, updateJob, company, saveCompany, addJob,
+      jobs, candidates, interviews, loading, error, aiConfigured, cvStays, user, setStage, setJobStatus, updateJob, company, saveCompany, addJob,
       addCandidate, addNote, deleteCandidate, setRejected, clearSamples, uploadResume, downloadResume, importResume, screenCandidate, emailCandidate, moveToJob,
       addInterview, deleteInterview, signOut, dialog,
     ],

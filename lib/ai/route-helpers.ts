@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ApiError } from "@google/genai";
 import type { L } from "@/lib/i18n/config";
 import { createClient } from "@/lib/supabase/server";
+import { cvStoreFor } from "@/lib/cv-store";
 import { takeDaily } from "@/lib/usage";
 import { AiError, DOCX_MIME, PDF_MIME, errorStatus, isAiConfigured, type ScreeningJob } from "@/lib/ai/screen";
 
@@ -19,6 +20,7 @@ export async function aiContext() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: jsonError("unauthorized", 401) } as const;
+  if (cvStoreFor(user.id)) return { error: jsonError("cv_stays", 403) } as const;
 
   const { data: jobRows, error } = await supabase
     .from("jobs")
@@ -48,12 +50,6 @@ export function mimeFor(name: string) {
   if (lower.endsWith(".pdf")) return PDF_MIME;
   if (lower.endsWith(".docx")) return DOCX_MIME;
   return null;
-}
-
-export async function downloadResume(supabase: Awaited<ReturnType<typeof createClient>>, path: string) {
-  const { data, error } = await supabase.storage.from("resumes").download(path);
-  if (error || !data) throw new Error(error?.message ?? "download_failed");
-  return Buffer.from(await data.arrayBuffer());
 }
 
 /**

@@ -13,6 +13,7 @@ import { LanguageToggle } from "@/components/ui/language-toggle";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import { safeNext } from "@/lib/safe-next";
+import { LEGAL, LEGAL_LINKS } from "@/lib/legal";
 
 /**
  * Login / signup. With Supabase keys in .env.local this does real email +
@@ -78,7 +79,12 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
       email,
       password,
       options: {
-        data: { full_name: String(form.get("name") ?? "").trim() },
+        data: {
+          full_name: String(form.get("name") ?? "").trim(),
+          legal_version: LEGAL.version,
+          terms_accepted_at: new Date().toISOString(),
+          kvkk_notice_read_at: new Date().toISOString(),
+        },
         emailRedirectTo: callbackUrl(),
       },
     });
@@ -170,6 +176,30 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
               <Label htmlFor="password">{ui.password}</Label>
               <Input id="password" name="password" type="password" placeholder={isSupabaseConfigured && !isLogin ? ui.passwordHint : "••••••••"} required={isSupabaseConfigured} minLength={isSupabaseConfigured ? 6 : undefined} autoComplete={isLogin ? "current-password" : "new-password"} defaultValue={isSupabaseConfigured ? undefined : "demodemo"} />
             </div>
+            {!isLogin && isSupabaseConfigured && (
+              <div className="space-y-2.5 text-[13px] leading-relaxed text-foreground/80">
+                <label className="flex items-start gap-2.5">
+                  <input type="checkbox" name="kvkk" required className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]" />
+                  <span>
+                    {lang === "tr" ? (
+                      <><a href="/kvkk" target="_blank" className="font-medium text-primary underline underline-offset-2">KVKK Aydınlatma Metni</a>&apos;ni okudum. Verilerimin yurt dışındaki sunucularda saklandığı konusunda bilgilendirildim.</>
+                    ) : (
+                      <>I have read the <a href="/kvkk" target="_blank" className="font-medium text-primary underline underline-offset-2">KVKK privacy notice</a> (in Turkish) and understand that my data is stored on servers outside Türkiye.</>
+                    )}
+                  </span>
+                </label>
+                <label className="flex items-start gap-2.5">
+                  <input type="checkbox" name="terms" required className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]" />
+                  <span>
+                    {lang === "tr" ? (
+                      <><a href="/kosullar" target="_blank" className="font-medium text-primary underline underline-offset-2">Kullanım Koşulları</a>&apos;nı kabul ediyorum.</>
+                    ) : (
+                      <>I accept the <a href="/kosullar" target="_blank" className="font-medium text-primary underline underline-offset-2">Terms of Use</a>.</>
+                    )}
+                  </span>
+                </label>
+              </div>
+            )}
             <Button type="submit" disabled={loading} className="w-full gap-2">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {isLogin ? ui.signIn : ui.getStarted}
@@ -212,6 +242,11 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
               {isLogin ? ui.getStarted : ui.signIn}
             </Link>
           </p>
+          <nav aria-label={lang === "tr" ? "Yasal metinler" : "Legal"} className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+            {LEGAL_LINKS.map((l) => (
+              <Link key={l.href} href={l.href} className="hover:text-foreground">{l[lang]}</Link>
+            ))}
+          </nav>
         </div>
       </section>
     </div>

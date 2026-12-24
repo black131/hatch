@@ -2,43 +2,39 @@ import { createHash } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 import type { L } from "@/lib/i18n/config";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
+import { insertCandidate, log } from "@/lib/people/store";
 import { takePublicAiQuota } from "@/lib/ai/route-helpers";
-import { sampleStamp } from "@/lib/careers";
+import { EMAIL, MAX_CV_BYTES, openRole, rateLimited } from "@/lib/apply";
+import { checkApplyTicket, cvStoreFor, externalInfo, externalRemove, isExternal } from "@/lib/cv-store";
 import { webUrl } from "@/lib/links";
-import { DOCX_MIME, PDF_MIME, isAiConfigured, screenResume } from "@/lib/ai/screen";
+import { DOCX_MIME, PDF_MIME, screenResume } from "@/lib/ai/screen";
+import { isPublicAiOn } from "@/lib/ai/public";
 
 /**
  * Public job application from the careers page (no sign-in). Creates the
  * candidate in the role owner's workspace, stores the CV in their private
- * folder and — after responding — has Gemini screen it against the open roles.
+ * folder and — after responding — has Gemini screen it against the open roles,
+ * but only when public AI screening is on and the applicant agreed to it.
  */
 
 const SOURCES = new Set(["careers", "linkedin", "kariyernet", "referral", "inbound", "agency", "other"]);
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-// Vercel rejects request bodies over about 4.5 MB before this code runs. Keep in step with careers-ui.tsx.
-/** Applications one company can receive per rolling day: a flood stops here instead of filling the storage. */
-const APPLY_DAILY_LIMIT = Number(process.env.APPLY_DAILY_LIMIT) || 100;
-const MAX_BYTES = 4 * 1024 * 1024;
 
-// Best-effort burst limit per IP (per server instance).
-const recent = new Map<string, number[]>();
-function rateLimited(ip: string) {
-  const now = Date.now();
-  const hits = (recent.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
-  hits.push(now);
-  recent.set(ip, hits);
-  return hits.length > 8;
-}
+const CERTS: Record<string, string> = {
+  a: "A sınıfı iş güvenliği uzmanı",
+  b: "B sınıfı iş güvenliği uzmanı",
+  c: "C sınıfı iş güvenliği uzmanı",
+  hekim: "İşyeri hekimi",
+  dsp: "Diğer sağlık personeli",
+  yok: "Belgesi yok",
+};
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 const text = (f: FormData, key: string, max: number) => String(f.get(key) ?? "").trim().slice(0, max);
-const safeName = (name: string) => name.normalize("NFKD").replace(/[^\w.-]+/g, "_").replace(/_+/g, "_").slice(-120);
 const tr = (v: L | null | undefined) => v?.tr || v?.en || "";
 
 export async function POST(request: NextRequest) {
   if (!isAdminConfigured()) return fail("not_configured", 503);
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (rateLimited(ip)) return fail("too_many", 429);
+  if (rateLimited("apply", request.headers)) return fail("too_many", 429);
 
   const form = await request.formData().catch(() => null);
   if (!form) return fail("bad_request", 400);
@@ -60,8 +56,11 @@ export async function POST(request: NextRequest) {
   if (name.length < 2) return fail("name", 422);
   if (!EMAIL.test(email)) return fail("email", 422);
   if (form.get("consent") !== "on") return fail("consent", 422);
+  // Companies with their own server: the CV was uploaded there already, only its path comes here, and the record goes there too.
+  const cvPath = text(form, "cv_path", 200);
+  if (cvPath) return applyWithExternalCv();
   if (!(cv instanceof File) || cv.size === 0) return fail("cv_missing", 422);
-  if (cv.size > MAX_BYTES) return fail("cv_too_large", 422);
+  if (cv.size > MAX_CV_BYTES) return fail("cv_too_large", 422);
   const ext = cv.name.split(".").pop()?.toLowerCase();
   const mime = ext === "pdf" ? PDF_MIME : ext === "docx" ? DOCX_MIME : null;
   if (!mime) return fail("cv_type", 422);
@@ -71,36 +70,18 @@ export async function POST(request: NextRequest) {
   if (!looksRight) return fail("cv_type", 422);
 
   const db = createAdminClient();
-  const { data: company } = await db.from("company_profiles").select("owner_id,name").eq("slug", slug).maybeSingle();
-  if (!company) return fail("not_found", 404);
-  const owner = company.owner_id as string;
-
-  const { data: job } = await db
-    .from("jobs")
-    .select("id,title,status,created_at")
-    .eq("id", jobId)
-    .eq("owner_id", owner)
-    .in("status", ["open", "interviewing"])
-    .maybeSingle();
-  const samples = await sampleStamp(owner);
-  if (!job || job.created_at === samples) return fail("job_closed", 404);
-
-  const { count: received } = await db
-    .from("candidates")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", owner)
-    .gte("consent_at", new Date(Date.now() - 24 * 3600_000).toISOString());
-  if ((received ?? 0) >= APPLY_DAILY_LIMIT) return fail("company_full", 429);
-
-  const { count } = await db
-    .from("candidates")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", owner)
-    .eq("job_id", job.id)
-    .eq("email", email);
-  if ((count ?? 0) > 0) return fail("duplicate", 409);
+  const role = await openRole(slug, jobId, email);
+  if ("error" in role) return fail(role.error as string, role.status as number);
+  const { owner, job, samples } = role;
+  // Never let this company's CVs land in Supabase, whatever the browser sends.
+  if (cvStoreFor(owner)) return fail("cv_missing", 422);
 
   const now = new Date().toISOString();
+  const aiConsent = isPublicAiOn() && form.get("ai_consent") === "on";
+  const notes = [
+    ...(note ? [{ who: `${name} (aday)`, at: now, text: { tr: note, en: note } }] : []),
+    ...(aiConsent ? [{ who: `${name} (aday)`, at: now, aiConsent: true, text: { tr: "CV'sinin yapay zekâ ile ön değerlendirilmesine açık rıza verdi.", en: "Gave explicit consent to an AI pre-assessment of their CV." } }] : []),
+  ];
   const { data: candidate, error } = await db
     .from("candidates")
     .insert({
@@ -115,26 +96,27 @@ export async function POST(request: NextRequest) {
       score: 0,
       source,
       consent_at: now,
-      notes: note ? [{ who: `${name} (aday)`, at: now, text: { tr: note, en: note } }] : [],
+      notes,
     })
     .select("id")
     .single();
   if (error || !candidate) return fail("server_error", 500);
 
   const file = Buffer.from(await cv.arrayBuffer());
-  // The content hash lets the app spot the same CV being imported again.
+  // The content hash lets the app spot the same CV being imported again. The path never carries the person's name.
   const hash = createHash("sha256").update(file).digest("hex").slice(0, 16);
-  const path = `${owner}/${candidate.id}/${hash}-${Date.now()}-${safeName(cv.name)}`;
+  const path = `${owner}/${candidate.id}/${hash}-${Date.now()}.${ext}`;
   const { error: uploadError } = await db.storage.from("resumes").upload(path, file, { contentType: mime, upsert: false });
   if (uploadError) {
     await db.from("candidates").delete().eq("id", candidate.id);
     return fail("upload_failed", 500);
   }
   await db.from("candidates").update({ resume_path: path, resume_name: cv.name.slice(0, 200) }).eq("id", candidate.id);
+  await log(owner, "apply", candidate.id, null);
 
   // Over the owner's daily AI cap: keep the application, leave it for a manual re-score tomorrow.
-  const aiAllowed = isAiConfigured() && (await takePublicAiQuota(owner).catch(() => false));
-  if (isAiConfigured() && !aiAllowed) await db.from("candidates").update({ ai_status: "error" }).eq("id", candidate.id);
+  const aiAllowed = aiConsent && (await takePublicAiQuota(owner).catch(() => false));
+  if (aiConsent && !aiAllowed) await db.from("candidates").update({ ai_status: "error" }).eq("id", candidate.id);
 
   if (aiAllowed) {
     after(async () => {
@@ -167,6 +149,7 @@ export async function POST(request: NextRequest) {
           })
           .eq("id", candidate.id);
         if (saveError) throw saveError;
+        await log(owner, "ai_screen", candidate.id, null);
         console.info(`[apply] AI screening done for ${candidate.id} in ${Date.now() - started} ms`);
       } catch (e) {
         console.error(`[apply] AI screening failed for ${candidate.id} after ${Date.now() - started} ms:`, e instanceof Error ? e.message : e);
@@ -176,4 +159,50 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ ok: true });
+
+  async function applyWithExternalCv() {
+    const role = await openRole(slug, jobId, email);
+    if ("error" in role) return fail(role.error as string, role.status as number);
+    const { owner, job } = role;
+    const store = cvStoreFor(owner);
+    const [pathOwner, id] = cvPath.split("/");
+    if (!store || pathOwner !== owner || !isExternal(cvPath) || !checkApplyTicket(store, cvPath, job.id, text(form!, "cv_ticket", 120))) return fail("cv_missing", 422);
+    try {
+      const info = await externalInfo(cvPath);
+      if (!info.var) return fail("cv_missing", 422);
+      if (info.boyut > MAX_CV_BYTES) {
+        await externalRemove([cvPath]);
+        return fail("cv_too_large", 422);
+      }
+    } catch (e) {
+      console.error("[apply]", e instanceof Error ? e.message : e);
+      return fail("upload_failed", 502);
+    }
+    const now = new Date().toISOString();
+    const cert = store.osgb ? CERTS[text(form!, "belge", 10)] : undefined;
+    try {
+      await insertCandidate(owner, {
+        id, // the upload address was made for this id, so one upload can become only one candidate
+        job_id: job.id,
+        name,
+        email,
+        phone,
+        linkedin,
+        role: job.title,
+        source,
+        experience: cert ? `Belge: ${cert}` : "",
+        consent_at: now,
+        notes: note ? [{ who: `${name} (aday)`, at: now, text: { tr: note, en: note } }] : [],
+        resume_path: cvPath,
+        // The file name often carries more than needed; the company's server names the download itself.
+        resume_name: `CV.${cvPath.split(".").pop()}`,
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code === "23505") return fail("duplicate", 409);
+      console.error("[apply]", (e as { message?: string }).message ?? e);
+      return fail("server_error", 502);
+    }
+    await log(owner, "apply", id, null);
+    return NextResponse.json({ ok: true });
+  }
 }

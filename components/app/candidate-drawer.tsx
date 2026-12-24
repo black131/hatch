@@ -8,6 +8,7 @@ import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
 import { useWorkspace } from "@/lib/data/workspace";
 import { formatWhen, wasAccepted } from "@/lib/interviews";
+import { RETENTION_DAYS } from "@/lib/legal";
 import { InviteActions, OutcomePanel } from "@/components/app/workspace-dialogs";
 import { STAGE_META, SOURCE_META, STAGES, type Candidate, type Stage } from "@/lib/demo/data";
 
@@ -44,6 +45,9 @@ export function CandidateDrawer({
   const tr = lang === "tr";
   const [deciding, setDeciding] = useState<"hire" | "reject" | null>(null);
   const accepted = wasAccepted(candidate);
+  // Same rule as aiBlockedFor() on the server: form applicants decide whether AI may read their CV.
+  const aiBlocked = Boolean(candidate.consentAt) && !candidate.notes?.some((n) => n.aiConsent);
+  const deletesOn = candidate.updatedAt && candidate.stage !== "hired" ? new Date(new Date(candidate.updatedAt).getTime() + RETENTION_DAYS * 86_400_000).toISOString() : null;
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"note" | "delete" | "upload" | "download" | "screen" | "move" | "reject" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -82,7 +86,7 @@ export function CandidateDrawer({
     if (!file) return;
     await act("upload", async () => {
       await uploadResume(candidate.id, file);
-      if (aiConfigured) {
+      if (aiConfigured && !aiBlocked) {
         setBusy("screen");
         await screenCandidate(candidate.id);
       }
@@ -154,7 +158,7 @@ export function CandidateDrawer({
           {candidate.consentAt && (
             <span className="col-span-2 inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success" />
-              {tr ? "Aydınlatma metni onaylandı" : "Privacy notice accepted"} · {formatDate(candidate.consentAt, { day: "2-digit", month: "short", year: "numeric" }, lang)}
+              {tr ? "Aydınlatma metnini okudu" : "Read the privacy notice"} · {formatDate(candidate.consentAt, { day: "2-digit", month: "short", year: "numeric" }, lang)}
             </span>
           )}
         </div>
@@ -222,7 +226,12 @@ export function CandidateDrawer({
                 {tr ? "CV yükle (PDF / DOCX)" : "Upload CV (PDF / DOCX)"}
               </button>
             )}
-            {candidate.resumePath && aiConfigured && (
+            {candidate.resumePath && aiConfigured && aiBlocked && (
+              <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+                {tr ? "Bu aday kariyer sayfasından başvurdu, CV'sinin yapay zekâya gönderilmesi için onayı yok. CV'yi indirip kendiniz inceleyin." : "This person applied through the careers page and there is no consent for AI screening. Download the CV and review it yourself."}
+              </p>
+            )}
+            {candidate.resumePath && aiConfigured && !aiBlocked && (
               <button
                 onClick={() => act("screen", () => screenCandidate(candidate.id), tr ? "AI değerlendirmesi başarısız." : "AI screening failed.")}
                 disabled={busy !== null}
@@ -265,6 +274,12 @@ export function CandidateDrawer({
               </div>
             )}
           </div>
+        )}
+
+        {live && deletesOn && (
+          <p className="text-[11.5px] text-muted-foreground">
+            {tr ? "İşlem yapılmazsa otomatik silinme tarihi" : "Deleted automatically if left untouched, on"}: {formatDate(deletesOn, { day: "2-digit", month: "short", year: "numeric" }, lang)}
+          </p>
         )}
 
         {/* Interviews */}

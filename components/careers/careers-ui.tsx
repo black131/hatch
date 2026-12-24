@@ -32,15 +32,23 @@ function Shell({ company, children }: { company: PublicCompany; children: React.
   const { lang } = useLang();
   const { email } = splitAbout(company.about);
   return (
-    <div className="min-h-dvh bg-background">
+    <div
+      className="min-h-dvh bg-background"
+      style={company.brand && ({ "--color-primary": company.brand.color, "--color-ring": company.brand.color, borderTop: `4px solid ${company.brand.accent}` } as React.CSSProperties)}
+    >
       <header className="border-b border-border bg-card/70 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-5 py-4">
           <Link href={`/c/${company.slug}`} className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-bold text-white" style={{ backgroundImage: "var(--grad-brand)" }}>
-              {initials(company.name)}
-            </span>
+            {company.brand ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a small static logo
+              <img src={company.brand.logo} alt={company.name} className="h-14 w-auto shrink-0" />
+            ) : (
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-bold text-white" style={{ backgroundImage: "var(--grad-brand)" }}>
+                {initials(company.name)}
+              </span>
+            )}
             <span className="min-w-0">
-              <span className="block truncate font-display text-[17px] font-bold tracking-tight">{company.name}</span>
+              {!company.brand && <span className="block truncate font-display text-[17px] font-bold tracking-tight">{company.name}</span>}
               <span className="block text-xs text-muted-foreground">{lang === "tr" ? "Kariyer" : "Careers"}</span>
             </span>
           </Link>
@@ -161,7 +169,7 @@ export function CareersHome({ company, jobs, query }: { company: PublicCompany; 
   );
 }
 
-export function JobAd({ company, job, source, query }: { company: PublicCompany; job: PublicJob; source: string; query: string }) {
+export function JobAd({ company, job, source, query, ai }: { company: PublicCompany; job: PublicJob; source: string; query: string; ai: boolean }) {
   const { lang } = useLang();
   const tr = lang === "tr";
   const criteria = toList(job.requirements);
@@ -192,7 +200,7 @@ export function JobAd({ company, job, source, query }: { company: PublicCompany;
         </section>
       )}
 
-      <ApplyForm company={company} job={job} source={source} />
+      <ApplyForm company={company} job={job} source={source} ai={ai} />
     </Shell>
   );
 }
@@ -200,7 +208,7 @@ export function JobAd({ company, job, source, query }: { company: PublicCompany;
 const APPLY_ERRORS: Record<string, { tr: string; en: string }> = {
   name: { tr: "Lütfen adınızı ve soyadınızı yazın.", en: "Please enter your full name." },
   email: { tr: "Geçerli bir e-posta adresi yazın.", en: "Please enter a valid email address." },
-  consent: { tr: "Devam etmek için aydınlatma metnini onaylayın.", en: "Please accept the privacy notice to continue." },
+  consent: { tr: "Devam etmek için aydınlatma metnini okuduğunuzu işaretleyin.", en: "Please confirm that you have read the privacy notice." },
   cv_missing: { tr: "Lütfen CV'nizi ekleyin.", en: "Please attach your CV." },
   cv_too_large: { tr: "CV dosyası 4 MB'tan büyük olamaz.", en: "The CV must be 4 MB or smaller." },
   cv_type: { tr: "CV yalnızca PDF veya DOCX olabilir.", en: "The CV must be a PDF or DOCX file." },
@@ -210,7 +218,28 @@ const APPLY_ERRORS: Record<string, { tr: string; en: string }> = {
   too_many: { tr: "Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.", en: "Too many attempts. Please try again shortly." },
 };
 
-function ApplyForm({ company, job, source }: { company: PublicCompany; job: PublicJob; source: string }) {
+/** Upload to the company's server and put the path in the form instead of the file. Returns an error code, or nothing. */
+async function sendCv(cv: File, form: FormData, slug: string, jobId: string) {
+  const ext = cv.name.split(".").pop()?.toLowerCase();
+  if (cv.size === 0) return "cv_missing";
+  if (ext !== "pdf" && ext !== "docx") return "cv_type";
+  const digest = await crypto.subtle.digest("SHA-256", await cv.arrayBuffer());
+  const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+  const ask = await fetch("/api/apply/cv", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug, jobId, email: form.get("email"), hash, ext, size: cv.size }),
+  });
+  const link = (await ask.json().catch(() => ({}))) as { url?: string; path?: string; ticket?: string; error?: string };
+  if (!ask.ok || !link.url || !link.path || !link.ticket) return link.error ?? "failed";
+  const up = await fetch(link.url, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: cv });
+  if (!up.ok) return up.status === 415 ? "cv_type" : up.status === 413 ? "cv_too_large" : "failed";
+  form.delete("cv");
+  form.set("cv_path", link.path);
+  form.set("cv_ticket", link.ticket);
+}
+
+function ApplyForm({ company, job, source, ai }: { company: PublicCompany; job: PublicJob; source: string; ai: boolean }) {
   const { lang } = useLang();
   const tr = lang === "tr";
   const [sending, setSending] = useState(false);
@@ -227,18 +256,26 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
     }
     setSending(true);
     setError(null);
+    const explain = (code?: string) => {
+      const known = code ? APPLY_ERRORS[code] : undefined;
+      setError(known ? known[lang] : tr ? "Başvurunuz gönderilemedi. Lütfen tekrar deneyin." : "Your application couldn't be sent. Please try again.");
+    };
     form.set("slug", company.slug);
     form.set("jobId", job.id);
     form.set("source", source);
     try {
+      if (company.cvHost && cv instanceof File) {
+        // The CV goes straight to the company's own server; only its address there is sent with the form.
+        const code = await sendCv(cv, form, company.slug, job.id);
+        if (code) return explain(code);
+      }
       const res = await fetch("/api/apply", { method: "POST", body: form });
       if (res.ok) {
         setDone(true);
         return;
       }
       const body = (await res.json().catch(() => ({}))) as { error?: string };
-      const known = body.error ? APPLY_ERRORS[body.error] : undefined;
-      setError(known ? known[lang] : tr ? "Başvurunuz gönderilemedi. Lütfen tekrar deneyin." : "Your application couldn't be sent. Please try again.");
+      explain(body.error);
     } catch {
       setError(tr ? "Bağlantı hatası. Lütfen tekrar deneyin." : "Network error. Please try again.");
     } finally {
@@ -281,9 +318,28 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
             <Label htmlFor="ap-linkedin">LinkedIn</Label>
             <Input id="ap-linkedin" name="linkedin" inputMode="url" maxLength={200} placeholder="linkedin.com/in/…" />
           </div>
+          {company.osgb && (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="ap-belge">{tr ? "İSG belgeniz" : "Your safety certificate"} *</Label>
+              <select id="ap-belge" name="belge" required defaultValue="" className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <option value="" disabled>{tr ? "Seçin" : "Choose"}</option>
+                <option value="a">{tr ? "A sınıfı iş güvenliği uzmanı" : "Safety specialist, class A"}</option>
+                <option value="b">{tr ? "B sınıfı iş güvenliği uzmanı" : "Safety specialist, class B"}</option>
+                <option value="c">{tr ? "C sınıfı iş güvenliği uzmanı" : "Safety specialist, class C"}</option>
+                <option value="hekim">{tr ? "İşyeri hekimi" : "Workplace physician"}</option>
+                <option value="dsp">{tr ? "Diğer sağlık personeli" : "Other health staff"}</option>
+                <option value="yok">{tr ? "Belgem yok" : "No certificate"}</option>
+              </select>
+            </div>
+          )}
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="ap-cv">{tr ? "CV (PDF veya DOCX, en fazla 4 MB)" : "CV (PDF or DOCX, max 4 MB)"} *</Label>
-            <Input id="ap-cv" name="cv" type="file" accept=".pdf,.docx" required className="h-auto py-2" />
+            <Input id="ap-cv" name="cv" type="file" accept=".pdf,.docx" required aria-describedby="ap-cv-hint" className="h-auto py-2" />
+            <p id="ap-cv-hint" className="text-[12.5px] leading-relaxed text-muted-foreground">
+              {tr
+                ? "Göndermeden önce CV'nizden fotoğraf, sağlık veya engel durumu, din, siyasi görüş, dernek ya da sendika üyeliği, askerlik ve adli sicil bilgilerini çıkarın. Bu bilgiler başvuru için istenmez."
+                : "Before sending, remove your photo and any details about health or disability, religion, politics, association or union membership, military service and criminal record. They are not needed to apply."}
+            </p>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="ap-note">{tr ? "Eklemek istedikleriniz" : "Anything you'd like to add"}</Label>
@@ -300,8 +356,8 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <p>
             {tr
-              ? `Kişisel verileriniz, 6698 sayılı KVKK kapsamında veri sorumlusu ${company.name} tarafından yalnızca işe alım sürecinin yürütülmesi amacıyla işlenir. CV'niz yapay zekâ destekli yazılımla ön değerlendirmeye alınabilir; nihai karar işe alım ekibine aittir.`
-              : `Your personal data is processed by ${company.name} as data controller under Turkish Law No. 6698 (KVKK), solely to run the recruitment process. Your CV may be pre-screened with AI-assisted software; the final decision rests with the hiring team.`}
+              ? `Kişisel verileriniz, 6698 sayılı KVKK kapsamında veri sorumlusu ${company.name} tarafından yalnızca işe alım sürecinin yürütülmesi amacıyla işlenir. ${company.cvHost ? `Başvurunuz ve CV'niz ${company.cvHost.label} (${company.cvHost.name}) saklanır. Formdaki bilgiler oraya İk-Mete'nin yurt dışındaki sunucusundan (Vercel, ABD) geçerek ulaşır, orada saklanmaz.` : "Veriler yurt dışındaki sunucularda (Supabase, İrlanda ve Vercel, ABD) saklanır ve işlenir."} Kararı her zaman işe alım ekibi verir.`
+              : `Your personal data is processed by ${company.name} as data controller under Turkish Law No. 6698 (KVKK), solely to run the recruitment process. ${company.cvHost ? `Your application and CV are kept on the company's own server (${company.cvHost.name}). The form details get there through İk-Mete's server abroad (Vercel, USA), which does not store them.` : "It is stored and processed on servers outside Türkiye (Supabase, Ireland and Vercel, USA)."} The hiring team always makes the decision.`}
           </p>
         </div>
         <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-foreground/80">
@@ -313,11 +369,11 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
                 <a href={`/c/${company.slug}/aydinlatma`} target="_blank" className="font-medium text-primary underline underline-offset-2">
                   aydınlatma metnini
                 </a>{" "}
-                okudum ve kabul ediyorum.
+                okudum.
               </>
             ) : (
               <>
-                I have read and accept the{" "}
+                I have read the{" "}
                 <a href={`/c/${company.slug}/aydinlatma`} target="_blank" className="font-medium text-primary underline underline-offset-2">
                   privacy notice
                 </a>{" "}
@@ -326,6 +382,16 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
             )}
           </span>
         </label>
+        {ai && (
+          <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-foreground/80">
+            <input type="checkbox" name="ai_consent" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]" />
+            <span>
+              {tr
+                ? "İsteğe bağlı: CV'min tamamının, ilana uygunluğunun yapay zekâ ile ön değerlendirilmesi için yurt dışındaki Google Gemini hizmetine gönderilmesine açık rıza veriyorum. İşaretlemezsem başvurum yine alınır ve yalnızca insanlar tarafından incelenir."
+                : "Optional: I give my explicit consent for my whole CV to be sent to the Google Gemini service outside Türkiye for an AI pre-assessment against this role. If I leave this unticked, my application is still received and reviewed only by people."}
+            </span>
+          </label>
+        )}
         {error && (
           <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
@@ -340,7 +406,7 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
   );
 }
 
-export function PrivacyNotice({ company }: { company: PublicCompany }) {
+export function PrivacyNotice({ company, ai }: { company: PublicCompany; ai: boolean }) {
   const { lang } = useLang();
   const tr = lang === "tr";
   const name = company.name || (tr ? "Şirket" : "The company");
@@ -369,7 +435,7 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
               <li><b>Kimlik ve iletişim:</b> ad soyad, e-posta adresi, telefon numarası, LinkedIn profil bağlantısı</li>
               <li><b>Özgeçmiş bilgileri:</b> CV&apos;nizde yer alan eğitim, iş deneyimi, beceri, sertifika ve konum bilgileri</li>
               <li><b>Başvuru bilgileri:</b> başvurduğunuz pozisyon, başvuru tarihi ve kanalı, forma eklediğiniz notlar</li>
-              <li><b>Süreç bilgileri:</b> değerlendirme sonuçları, mülakat tarihi ve işe alım ekibinin notları</li>
+              <li><b>Süreç bilgileri:</b> değerlendirme sonuçları, mülakat tarihi, işe alım ekibinin notları ve kaydınız üzerinde yapılan işlemlerin zamanı</li>
             </ul>
           ),
         },
@@ -386,9 +452,12 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           title: "4. Yapay zekâ destekli ön değerlendirme",
           body: (
             <p>
-              CV&apos;niz, pozisyonun kriterlerine uygunluğunun ön değerlendirmesi için yapay zekâ destekli bir yazılımla analiz edilir ve size bir uygunluk puanı atanır.
-              Bu puan yalnızca işe alım ekibine yardımcı bir göstergedir; <b>başvurunuz hakkındaki nihai karar her zaman bir insan tarafından verilir.</b> Değerlendirmede
-              yaş, cinsiyet, din, etnik köken, engellilik gibi özellikler dikkate alınmaz. Bu değerlendirmeye itiraz etme hakkınız saklıdır.
+              {ai
+                ? "Başvuru formunda ayrıca açık rıza verirseniz CV'nizin tamamı, pozisyonun kriterlerine uygunluğunun ön değerlendirmesi için Google Gemini hizmetine gönderilir ve size bir uygunluk puanı atanır. Rıza vermezseniz CV'niz yapay zekâya gönderilmez ve bu durum başvurunuzu olumsuz etkilemez. Rızanızı istediğiniz zaman geri alabilirsiniz."
+                : company.cvHost ? "CV'niz yapay zekâya gönderilmez; başvurunuzu yalnızca işe alım ekibi inceler." : "Bu kariyer sayfasından gönderilen CV'ler şu anda yapay zekâya gönderilmez; başvurunuzu yalnızca işe alım ekibi inceler. CV'nizi şirkete başka bir yoldan ilettiyseniz ve şirket yapay zekâ ile ön değerlendirme yaparsa, dosya Google Gemini hizmetine gönderilir."}{" "}
+              {!company.cvHost && "Yapay zekâ puanı yalnızca işe alım ekibine yardımcı bir göstergedir; "}
+              <b>{company.cvHost ? "Başvurunuz" : "başvurunuz"} hakkındaki nihai karar her zaman bir insan tarafından verilir.</b> Değerlendirmede yaş, cinsiyet, din, etnik köken, engellilik gibi özellikler dikkate alınmaz.
+              {!company.cvHost && " Bu değerlendirmeye itiraz etme hakkınız saklıdır."}
             </p>
           ),
         },
@@ -397,7 +466,7 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           body: (
             <p>
               Verileriniz, bu kariyer sayfasındaki başvuru formu üzerinden elektronik ortamda toplanır. İşleme; KVKK m. 5/2-(c) uyarınca bir sözleşmenin (iş sözleşmesi)
-              kurulması için gerekli olması, m. 5/2-(f) uyarınca veri sorumlusunun meşru menfaati ve başvuru formunda verdiğiniz onayınız hukuki sebeplerine dayanır.
+              kurulması için gerekli olması, m. 5/2-(f) uyarınca veri sorumlusunun meşru menfaati ve yapay zekâ ile ön değerlendirme yapılacaksa bunun için ayrıca verdiğiniz açık rızanız hukuki sebeplerine dayanır. Sağlık, engel durumu, din, dernek veya sendika üyeliği gibi özel nitelikli veriler (m. 6) istenmez; CV&apos;nizde bulunmamasını rica ederiz.
             </p>
           ),
         },
@@ -405,9 +474,21 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           title: "6. Verilerin aktarılması",
           body: (
             <p>
-              Verileriniz; yalnızca yukarıdaki amaçlarla ve gerekli güvenlik önlemleri alınarak, işe alım yazılımının kullandığı Supabase (veritabanı ve CV dosyaları),
-              Vercel (barındırma) ve Google (Gemini yapay zekâ hizmeti; CV&apos;niz analiz için iletilir) hizmetlerine ve mevzuatın izin verdiği hâllerde yetkili kamu kurumlarına aktarılabilir. Hizmet sağlayıcıların sunucuları yurt dışında bulunabilir; yurt dışına aktarım,
-              KVKK m. 9&apos;da öngörülen şartlara uygun olarak yapılır.
+              {company.cvHost ? (
+                <>
+                  Başvuru bilgileriniz, CV&apos;niz ve süreç kayıtlarınız {company.cvHost.label} ({company.cvHost.name}) şifreli olarak saklanır. CV&apos;niz oraya doğrudan tarayıcınızdan gider. Formdaki
+                  diğer bilgiler ve işe alım ekibinin ekranında açtığı kayıtlar, veri işleyen sıfatıyla İk-Mete yazılımının sunucusundan (Vercel, ABD) geçer ve bu yönüyle <b>yurt dışına aktarılır</b>; orada
+                  saklanmaz. Supabase&apos;de (İrlanda) yalnızca kayıt numaraları ve işlem zamanları tutulur. Size e-posta gönderilirse adınız ve e-posta adresiniz e-posta hizmet sağlayıcısına iletilir.
+                </>
+              ) : (
+                <>
+                  Başvurunuz, veri işleyen sıfatıyla İk-Mete yazılımı üzerinden alınır ve <b>yurt dışına aktarılır</b>: Supabase (veritabanı ve CV dosyaları, İrlanda), Vercel (sitenin sunucusu, ABD)
+                  {ai ? ", açık rıza verirseniz Google (Gemini yapay zekâ hizmeti, ABD ve diğer ülkeler)" : ""} ve size e-posta gönderilirse e-posta hizmet sağlayıcısı.
+                </>
+              )}{" "}
+              Veriler
+              ayrıca mevzuatın gerektirdiği hâllerde yetkili kamu kurumlarıyla paylaşılır. Yurt dışına aktarım KVKK m. 9&apos;a tabidir; kullanılan aktarım güvencesi hakkında bilgiyi 9. bölümdeki
+              adresten isteyebilirsiniz.
             </p>
           ),
         },
@@ -415,8 +496,8 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           title: "7. Saklama süresi",
           body: (
             <p>
-              Başvuru verileriniz, işe alım süreci boyunca ve sürecin sona ermesinden itibaren en fazla <b>1 yıl</b> süreyle saklanır; süre sonunda silinir, yok edilir
-              veya anonim hâle getirilir. Bu süre dolmadan silinmesini talep edebilirsiniz.
+              Başvurunuz ve CV&apos;niz, kaydınız üzerinde yapılan son işlemden itibaren <b>1 yıl</b> saklanır ve sonra otomatik olarak silinir. İşe alınırsanız kaydınız bu kuralın
+              dışında kalır ve iş ilişkisi kapsamında saklanabilir. Süre dolmadan silinmesini talep edebilirsiniz.
             </p>
           ),
         },
@@ -464,7 +545,7 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
               <li><b>Identity and contact:</b> name, email, phone number, LinkedIn profile link</li>
               <li><b>Résumé details:</b> education, work history, skills, certificates and location in your CV</li>
               <li><b>Application details:</b> the role, date and channel of your application, and any notes you add</li>
-              <li><b>Process data:</b> assessment results, interview dates and the hiring team&apos;s notes</li>
+              <li><b>Process data:</b> assessment results, interview dates, the hiring team&apos;s notes and when actions were taken on your record</li>
             </ul>
           ),
         },
@@ -481,9 +562,12 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           title: "4. AI-assisted screening",
           body: (
             <p>
-              Your CV is analysed by AI-assisted software to pre-assess how well it fits the role&apos;s criteria and is given a fit score. The score is only an aid for the
-              hiring team; <b>the final decision about your application is always made by a person.</b> Characteristics such as age, gender, religion, ethnicity or
-              disability are not taken into account. You may object to this assessment.
+              {ai
+                ? "If you give separate explicit consent on the application form, your whole CV is sent to Google Gemini to pre-assess how well it fits the role's criteria, and you are given a fit score. Without consent your CV is not sent to the AI, and this does not count against you. You can withdraw consent at any time."
+                : company.cvHost ? "Your CV is not sent to any AI; only the hiring team reviews your application." : "CVs sent through this careers page are currently not sent to any AI; only the hiring team reviews your application. If you gave the company your CV another way and it uses AI screening, the file is sent to Google Gemini."}{" "}
+              {!company.cvHost && "An AI score is only an aid for the hiring team; "}
+              <b>{company.cvHost ? "The" : "the"} final decision about your application is always made by a person.</b> Characteristics such as age, gender, religion, ethnicity or disability are not taken into account.
+              {!company.cvHost && " You may object to this assessment."}
             </p>
           ),
         },
@@ -492,7 +576,8 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           body: (
             <p>
               Your data is collected electronically through the application form on this careers page. Processing relies on KVKK Art. 5/2-(c) (necessary to conclude a
-              contract), Art. 5/2-(f) (the controller&apos;s legitimate interest) and the consent you give on the form.
+              contract), Art. 5/2-(f) (the controller&apos;s legitimate interest) and, for any AI pre-assessment, the separate explicit consent you give. Special categories of data (Art. 6), such as
+              health, religion or union membership, are not requested; please leave them out of your CV.
             </p>
           ),
         },
@@ -500,10 +585,20 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           title: "6. Transfers",
           body: (
             <p>
-              Your data may be shared, only for the purposes above and with appropriate safeguards, with the services the recruitment software runs on: Supabase (database
-              and CV files), Vercel (hosting) and Google (the Gemini AI service, which receives your CV for analysis), and,
-              where the law permits, with competent public authorities. Providers&apos; servers may be located outside Türkiye; any such transfer follows the conditions of
-              KVKK Art. 9.
+              {company.cvHost ? (
+                <>
+                  Your application, CV and process records are kept encrypted on the company&apos;s own server ({company.cvHost.name}). Your CV goes there straight from your browser. The other form details, and
+                  records the hiring team opens, pass through the server of the İk-Mete software (Vercel, USA), acting as data processor, and in that sense <b>are transferred outside Türkiye</b>; they are not
+                  stored there. Supabase (Ireland) holds only record numbers and times of actions. If you are emailed, your name and address go to the email provider.
+                </>
+              ) : (
+                <>
+                  Your application is received through the İk-Mete software, acting as data processor, and <b>is transferred outside Türkiye</b>: Supabase (database and CV files, Ireland), Vercel (web server,
+                  USA){ai ? ", Google if you consent (Gemini AI service, USA and other countries)" : ""} and, if you are emailed, the email provider.
+                </>
+              )}{" "}
+              Data is also shared with
+              competent public authorities where the law requires it. Transfers abroad are subject to KVKK Art. 9; you can ask which safeguard is used at the address in section 9.
             </p>
           ),
         },
@@ -511,8 +606,8 @@ export function PrivacyNotice({ company }: { company: PublicCompany }) {
           title: "7. Retention",
           body: (
             <p>
-              Your application data is kept during the hiring process and for up to <b>1 year</b> after it ends, then deleted, destroyed or anonymised. You can ask for
-              earlier deletion at any time.
+              Your application and CV are kept for <b>1 year</b> after the last action on your record, then deleted automatically. If you are hired, your record is exempt and may be
+              kept as part of your employment. You can ask for earlier deletion at any time.
             </p>
           ),
         },

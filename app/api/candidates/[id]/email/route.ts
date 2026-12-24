@@ -3,6 +3,7 @@ import { z } from "zod";
 import appConfig from "@/app.config";
 import { createClient } from "@/lib/supabase/server";
 import { splitAbout } from "@/lib/contact-line";
+import { getCandidate, interviewsOf, log, updateCandidate } from "@/lib/people/store";
 import { mailsSentToday, takeDaily } from "@/lib/usage";
 import { interviewsDone, wasAccepted, wasInvited } from "@/lib/interviews";
 import { isMailConfigured, mailSender, sendMail } from "@/lib/mail/send";
@@ -42,16 +43,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = parsed.data;
   const { id } = await params;
 
-  const { data: row, error } = await supabase.from("candidates").select("*").eq("id", id).single();
-  if (error || !row) return fail("not_found", 404);
+  const row = z.string().uuid().safeParse(id).success ? await getCandidate(user.id, id).catch(() => null) : null;
+  if (!row) return fail("not_found", 404);
   if (!EMAIL.test(row.email ?? "")) return fail("no_email", 409);
   // One rejection per candidate: a double click or a retry must not mail them twice.
   if (body.kind === "reject" && row.rejected_at) return fail("already_rejected", 409);
   if ((body.kind === "invite" || body.kind === "hire") && row.rejected_at) return fail("candidate_rejected", 409);
   if (body.kind === "hire" && wasAccepted({ notes: row.notes ?? [], email: row.email })) return fail("already_accepted", 409);
   if (body.kind === "hire" || body.kind === "reject") {
-    const { data: held, error: heldError } = await supabase.from("interviews").select("starts_at,duration_min").eq("candidate_id", id);
-    if (heldError) return fail("db_error", 500, heldError.message);
+    const held = await interviewsOf(user.id, id).catch(() => null);
+    if (!held) return fail("db_error", 500);
     if (!interviewsDone(held.map((i) => ({ startsAt: i.starts_at, durationMin: i.duration_min })), Date.now())) return fail("interview_pending", 409);
   }
 
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const candidate = { id: row.id, name: row.name, email: row.email, role: row.role } as Candidate;
 
   if (body.kind === "invite" || body.kind === "cancel") {
-    const { data: iv } = await supabase.from("interviews").select("*").eq("id", body.interviewId).eq("candidate_id", id).single();
+    const iv = (await interviewsOf(user.id, id).catch(() => [])).find((i) => i.id === body.interviewId);
     if (!iv) return fail("interview_not_found", 404);
     const interview: Interview = {
       id: iv.id,
@@ -112,13 +113,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   };
   const stage = body.kind === "invite" ? "interview" : body.kind === "hire" ? "offer" : null;
   if (stage && stageOrder.indexOf(row.stage) < stageOrder.indexOf(stage)) patch.stage = stage;
-  const { data: updated, error: updateError } = await supabase.from("candidates").update(patch).eq("id", id).select().single();
-  if (updateError) return fail("db_error", 500, updateError.message);
-
-  // rejected_at comes from migration 004; a database without it still gets the mail + note.
-  if (body.kind === "reject") {
-    const { data: withFlag } = await supabase.from("candidates").update({ rejected_at: new Date().toISOString() }).eq("id", id).select().single();
-    if (withFlag) return NextResponse.json({ candidate: withFlag });
-  }
+  if (body.kind === "reject") patch.rejected_at = new Date().toISOString();
+  await log(user.id, "email", id);
+  const updated = await updateCandidate(user.id, id, patch).catch(() => null);
+  if (!updated) return fail("db_error", 500);
   return NextResponse.json({ candidate: updated });
 }
