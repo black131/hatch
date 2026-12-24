@@ -13,7 +13,7 @@ import {
   Briefcase,
 } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
-import { ScoreBadge } from "@/components/app/score";
+import { ScoreBadge, isUnscored } from "@/components/app/score";
 import { FunnelChart, BarBreakdown } from "@/components/app/charts";
 import { CandidateDrawer } from "@/components/app/candidate-drawer";
 import { WorkspaceNotice } from "@/components/app/workspace-notice";
@@ -61,7 +61,7 @@ export default function DashboardPage() {
 
   const advance = setStage;
 
-  // Move a kanban card one stage forward / back (the "drag-feel" affordance).
+  // Move a kanban card one stage forward / back.
   function step(id: string, dir: 1 | -1) {
     const c = rows.find((r) => r.id === id);
     if (!c) return;
@@ -215,10 +215,10 @@ export default function DashboardPage() {
                                 <p className="truncate text-[12.5px] font-semibold leading-tight">{c.name}</p>
                                 <p className="truncate text-[10.5px] text-muted-foreground">{c.role}</p>
                               </div>
-                              <ScoreBadge score={c.score} />
+                              <ScoreBadge score={c.score} pending={isUnscored(c)} />
                             </div>
-                            {/* move controls (drag-feel) — always visible on touch screens */}
-                            <div className="mt-2 flex items-center justify-between transition-opacity md:opacity-0 md:group-hover:opacity-100">
+                            {/* move controls */}
+                            <div className="mt-2 flex items-center justify-between">
                               <button
                                 onClick={(e) => { e.stopPropagation(); moveBack(c.id); }}
                                 disabled={i === 0}
@@ -301,7 +301,7 @@ export default function DashboardPage() {
                           </div>
                         </td>
                         <td className="py-3 pr-4 text-[13px]">{c.role}</td>
-                        <td className="py-3 text-center"><ScoreBadge score={c.score} /></td>
+                        <td className="py-3 text-center"><ScoreBadge score={c.score} pending={isUnscored(c)} /></td>
                         <td className="py-3 pr-4">
                           <span className="inline-flex items-center gap-1.5 text-[13px]">
                             <span className="h-1.5 w-1.5 rounded-full" style={{ background: meta.color }} />
@@ -311,7 +311,7 @@ export default function DashboardPage() {
                         <td className="py-3 pr-4 text-[13px] text-muted-foreground">{t(SOURCE_META[c.source])}</td>
                         <td className="py-3 pr-4 text-right">
                           <span className="tnum whitespace-nowrap text-[12.5px] text-muted-foreground">
-                            {formatDate(c.appliedAt, { day: "2-digit", month: "short" })}
+                            {formatDate(c.appliedAt, { day: "2-digit", month: "short" }, lang)}
                           </span>
                         </td>
                       </tr>
@@ -344,7 +344,7 @@ export default function DashboardPage() {
               <h3 className="font-display text-[15px] font-semibold tracking-tight">
                 {lang === "tr" ? "Kaynağa göre adaylar" : "Candidates by source"}
               </h3>
-              <p className="text-xs text-muted-foreground">{lang === "tr" ? "Son 30 gün" : "Last 30 days"}</p>
+              <p className="text-xs text-muted-foreground">{lang === "tr" ? "Tüm zamanlar" : "All time"}</p>
               <div className="mt-4">
                 <BarBreakdown data={sourceBreakdown.map((s) => ({ label: t(SOURCE_META[s.source]), value: s.value }))} />
               </div>
@@ -395,6 +395,7 @@ export default function DashboardPage() {
               candidate={selectedCandidate}
               onClose={() => setDrawerOpen(false)}
               onAdvance={advance}
+              spotlight={!pickedExists}
             />
 
             {/* AI screening panel — top matches */}
@@ -421,7 +422,7 @@ export default function DashboardPage() {
                       <p className="truncate text-[12.5px] font-semibold leading-tight">{c.name}</p>
                       <p className="truncate text-[10.5px] text-muted-foreground">{c.role}</p>
                     </div>
-                    <ScoreBadge score={c.score} />
+                    <ScoreBadge score={c.score} pending={isUnscored(c)} />
                   </button>
                 ))}
               </div>

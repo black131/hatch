@@ -12,7 +12,8 @@ import { DOCX_MIME, PDF_MIME, isAiConfigured, screenResume } from "@/lib/ai/scre
 
 const SOURCES = new Set(["careers", "linkedin", "kariyernet", "referral", "inbound", "agency", "other"]);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const MAX_BYTES = 10 * 1024 * 1024;
+// Vercel rejects request bodies over about 4.5 MB before this code runs. Keep in step with careers-ui.tsx.
+const MAX_BYTES = 4 * 1024 * 1024;
 
 // Best-effort burst limit per IP (per server instance).
 const recent = new Map<string, number[]>();
@@ -132,11 +133,13 @@ export async function POST(request: NextRequest) {
           mime,
           (jobs ?? []).map((j) => ({ id: j.id, title: j.title, dept: tr(j.dept as L), location: tr(j.location as L), requirements: j.requirements ?? "" })),
         );
-        const own = result.matches.find((m) => m.job_id === job.id) ?? result.matches[0];
+        const own = result.matches.find((m) => m.job_id === job.id);
+        // Never save another role's score as this one's.
+        if (!own) throw new Error("role_not_scored");
         const { error: saveError } = await db
           .from("candidates")
           .update({
-            score: own?.score ?? 0,
+            score: own.score,
             summary: result.summary,
             skills: result.skills,
             location: result.candidate.location,

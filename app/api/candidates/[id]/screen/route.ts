@@ -30,18 +30,18 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   try {
     const file = await downloadResume(supabase, candidate.resume_path);
     const result = await screenResume(file, mime, jobs);
-    const own = result.matches.find((m) => m.job_id === candidate.job_id) ?? result.matches[0];
+    const own = result.matches.find((m) => m.job_id === candidate.job_id);
 
     const { data, error: updateError } = await supabase
       .from("candidates")
       .update({
-        score: own?.score ?? 0,
+        // Their role may be closed and so not scored: keep the old score, still save the other matches.
+        ...(own ? { score: own.score, ai_status: "done" } : {}),
         summary: result.summary,
         skills: result.skills,
         email: candidate.email || result.candidate.email,
         location: candidate.location || result.candidate.location,
         experience: candidate.experience || result.candidate.experience,
-        ai_status: "done",
         ai_scored_at: new Date().toISOString(),
         ai_matches: result.matches,
       })

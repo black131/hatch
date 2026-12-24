@@ -119,13 +119,13 @@ export const appConfig: AppConfig = {
     },
     heroSubtitle: {
       tr: "İk-Mete her özgeçmişi iş ilanına göre okur, uyum puanı verir ve en uygun adayları öne çıkarır. Sen adayı panoda ilerlet, mülakatı planla, kabul ya da ret e-postasını tek tıkla gönder.",
-      en: "İk-Mete reads every resume against the role, scores the fit, and surfaces your strongest candidates. You drag the pipeline, schedule the interview, and hire the right person in hours, not days.",
+      en: "İk-Mete reads every resume against the role, scores the fit, and surfaces your strongest candidates. You move candidates through the pipeline, schedule the interview, and hire the right person in hours, not days.",
     },
     heroCtaPrimary: { tr: "Ücretsiz başla", en: "Start free" },
     heroCtaSecondary: { tr: "Giriş yap", en: "Sign in" },
     features: [
       { icon: "sparkles", title: { tr: "Yapay zekâ özgeçmiş puanı", en: "AI resume scoring" }, body: { tr: "Her özgeçmiş ilana göre okunur ve 0-100 arası puanlanır. Puanın nedeni yazılı gelir, kararı sen verirsin.", en: "Every resume is read against the role and scored 0-100. The reason comes in writing; you make the call." } },
-      { icon: "kanban", title: { tr: "Aday panosu", en: "Candidate board" }, body: { tr: "Adayları Başvuru, Eleme, Mülakat, Teklif ve İşe alım sütunları arasında sürükle. Her aşama tek bakışta.", en: "Drag candidates across Applied, Screening, Interview, Offer and Hired. Every stage at a glance." } },
+      { icon: "kanban", title: { tr: "Aday panosu", en: "Candidate board" }, body: { tr: "Adayları Başvuru, Eleme, Mülakat, Teklif ve İşe alım sütunları arasında ilerlet. Her aşama tek bakışta.", en: "Move candidates across Applied, Screening, Interview, Offer and Hired. Every stage at a glance." } },
       { icon: "mail", title: { tr: "Kabul ve ret e-postası", en: "Accept and reject emails" }, body: { tr: "Tek tıkla adaya nazik bir e-posta gönder. Kabulde takvim daveti ve Meet bağlantısı da eklenir.", en: "Send a courteous email in one click. Accepts include the calendar invite and the Meet link." } },
       { icon: "calendar-check", title: { tr: "Mülakat planlama", en: "Interview scheduling" }, body: { tr: "Tarih, süre ve görüşmeciyi gir, Meet bağlantısını ekle. Davet Türkiye saatiyle ve takvim dosyasıyla gider.", en: "Enter the date, length and interviewer and add the Meet link. The invite goes out in local time with a calendar file." } },
       { icon: "globe", title: { tr: "Kariyer sayfası", en: "Careers page" }, body: { tr: "Şirketine ait bir kariyer sayfası açık ilanlarını yayınlar. Başvurular CV'siyle birlikte panona düşer.", en: "A careers page for your company publishes your open roles. Applications land on your board with the CV." } },

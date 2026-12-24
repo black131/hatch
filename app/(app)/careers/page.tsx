@@ -299,7 +299,7 @@ export default function CareersSettingsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{c.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {c.role} · {t(SOURCE_META[c.source] ?? SOURCE_META.careers)} · {formatDate(c.appliedAt, { day: "2-digit", month: "short" })}
+                      {c.role} · {t(SOURCE_META[c.source] ?? SOURCE_META.careers)} · {formatDate(c.appliedAt, { day: "2-digit", month: "short" }, lang)}
                     </p>
                   </div>
                   {c.aiStatus === "done" ? (

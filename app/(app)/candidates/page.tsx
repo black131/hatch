@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search, Plus, X, FileUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
-import { ScoreBadge } from "@/components/app/score";
+import { ScoreBadge, isUnscored } from "@/components/app/score";
 import { CandidateDrawer } from "@/components/app/candidate-drawer";
 import { WorkspaceNotice } from "@/components/app/workspace-notice";
 import { useLang } from "@/components/i18n/language-provider";
@@ -168,7 +168,7 @@ function CandidatesView() {
                           </div>
                         </td>
                         <td className="py-3 pr-4 text-[13px]">{c.role}</td>
-                        <td className="py-3 text-center"><ScoreBadge score={c.score} /></td>
+                        <td className="py-3 text-center"><ScoreBadge score={c.score} pending={isUnscored(c)} /></td>
                         <td className="py-3 pr-4">
                           <span className="inline-flex items-center gap-1.5 text-[13px]">
                             <span className="h-1.5 w-1.5 rounded-full" style={{ background: meta.color }} />
@@ -178,7 +178,7 @@ function CandidatesView() {
                         <td className="py-3 pr-4 text-[13px] text-muted-foreground">{t(SOURCE_META[c.source])}</td>
                         <td className="py-3 pr-4 text-right">
                           <span className="tnum whitespace-nowrap text-[12.5px] text-muted-foreground">
-                            {formatDate(c.appliedAt, { day: "2-digit", month: "short" })}
+                            {formatDate(c.appliedAt, { day: "2-digit", month: "short" }, lang)}
                           </span>
                         </td>
                       </tr>

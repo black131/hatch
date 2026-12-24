@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/safe-next";
 
 /** Landing point for signup confirmation links. */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
   const next = searchParams.get("next");
-  const target = next?.startsWith("/") ? next : "/dashboard";
+  const target = safeNext(next);
 
   if (code) {
     const supabase = await createClient();

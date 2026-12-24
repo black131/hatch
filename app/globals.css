@@ -179,7 +179,8 @@ body {
 .animate-float-up { animation: floatUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-.animate-fade-in { animation: fadeIn 0.6s ease both; }
+/* "backwards", not "both": a filled opacity animation keeps a stacking context that traps overlays under the topbar. */
+.animate-fade-in { animation: fadeIn 0.6s ease backwards; }
 
 @keyframes pulseDot { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
 .pulse-dot { animation: pulseDot 1.9s infinite; }

@@ -208,7 +208,7 @@ const APPLY_ERRORS: Record<string, { tr: string; en: string }> = {
   email: { tr: "Geçerli bir e-posta adresi yazın.", en: "Please enter a valid email address." },
   consent: { tr: "Devam etmek için aydınlatma metnini onaylayın.", en: "Please accept the privacy notice to continue." },
   cv_missing: { tr: "Lütfen CV'nizi ekleyin.", en: "Please attach your CV." },
-  cv_too_large: { tr: "CV dosyası 10 MB'tan büyük olamaz.", en: "The CV must be 10 MB or smaller." },
+  cv_too_large: { tr: "CV dosyası 4 MB'tan büyük olamaz.", en: "The CV must be 4 MB or smaller." },
   cv_type: { tr: "CV yalnızca PDF veya DOCX olabilir.", en: "The CV must be a PDF or DOCX file." },
   duplicate: { tr: "Bu pozisyona bu e-posta adresiyle zaten başvurdunuz.", en: "You've already applied to this role with this email." },
   job_closed: { tr: "Bu pozisyon artık başvuru kabul etmiyor.", en: "This position is no longer accepting applications." },
@@ -224,9 +224,14 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const cv = form.get("cv");
+    if (cv instanceof File && cv.size > 4 * 1024 * 1024) {
+      setError(APPLY_ERRORS.cv_too_large[lang]);
+      return;
+    }
     setSending(true);
     setError(null);
-    const form = new FormData(e.currentTarget);
     form.set("slug", company.slug);
     form.set("jobId", job.id);
     form.set("source", source);
@@ -282,7 +287,7 @@ function ApplyForm({ company, job, source }: { company: PublicCompany; job: Publ
             <Input id="ap-linkedin" name="linkedin" type="url" maxLength={200} placeholder="https://linkedin.com/in/…" />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="ap-cv">{tr ? "CV (PDF veya DOCX, en fazla 10 MB)" : "CV (PDF or DOCX, max 10 MB)"} *</Label>
+            <Label htmlFor="ap-cv">{tr ? "CV (PDF veya DOCX, en fazla 4 MB)" : "CV (PDF or DOCX, max 4 MB)"} *</Label>
             <Input id="ap-cv" name="cv" type="file" accept=".pdf,.docx" required className="h-auto py-2" />
           </div>
           <div className="space-y-1.5 sm:col-span-2">

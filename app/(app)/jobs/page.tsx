@@ -100,7 +100,7 @@ export default function JobsPage() {
                   <span className="tnum">{applicants}</span> {lang === "tr" ? "başvuru" : "applicants"}
                 </span>
                 <span className="text-[11.5px] text-muted-foreground">
-                  {lang === "tr" ? "Açıldı" : "Opened"} {formatDate(j.openedAt, { day: "2-digit", month: "short" })}
+                  {lang === "tr" ? "Açıldı" : "Opened"} {formatDate(j.openedAt, { day: "2-digit", month: "short" }, lang)}
                 </span>
               </div>
 

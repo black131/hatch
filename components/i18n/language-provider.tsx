@@ -28,7 +28,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem("lang");
-    if (saved === "tr" || saved === "en") setLangState(saved);
+    if (saved === "tr" || saved === "en") {
+      setLangState(saved);
+      // Emails and API errors read the language from <html lang>.
+      document.documentElement.lang = saved;
+    }
   }, []);
 
   const setLang = useCallback((l: Lang) => {

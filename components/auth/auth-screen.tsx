@@ -12,6 +12,7 @@ import { Input, Label } from "@/components/ui/input";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
+import { safeNext } from "@/lib/safe-next";
 
 /**
  * Login / signup. With Supabase keys in .env.local this does real email +
@@ -29,7 +30,7 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
   const [notice, setNotice] = useState<string | null>(null);
 
   const next = searchParams.get("next");
-  const target = next?.startsWith("/") ? next : "/dashboard";
+  const target = safeNext(next);
   const callbackUrl = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`;
 
   function enter(e?: React.FormEvent) {

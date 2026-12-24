@@ -61,8 +61,8 @@ const HERO_BENEFITS: L[] = [
     en: "Every resume is read against the role and scored 0-100",
   },
   {
-    tr: "Adayları başvurudan işe alıma tek panoda sürükle",
-    en: "Drag candidates from applied to hired on one board",
+    tr: "Adayları başvurudan işe alıma tek panoda ilerlet",
+    en: "Move candidates from applied to hired on one board",
   },
   {
     tr: "Kabul ya da ret e-postasını tek tıkla gönder; kabulde takvim ve Meet bağlantısı da gider",
@@ -227,7 +227,7 @@ const HIGHLIGHTS: { icon: typeof Mail; title: L; body: L }[] = [
    ───────────────────────────────────────────────────────────────────────────── */
 const DEMO_CANDIDATE = {
   name: "Mehmet Kaya",
-  role: { tr: "Muhasebe Uzmanı", en: "Accounting Specialist" } as L,
+  role: { tr: "Satış Uzmanı", en: "Sales Specialist" } as L,
   score: 88,
 };
 
@@ -324,7 +324,7 @@ function InlineScreeningDemo() {
             <ScoreRing score={score} size={66} />
           ) : (
             <span className="grid h-[66px] w-[66px] place-items-center rounded-full border-2 border-dashed border-border text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              {lang === "tr" ? "elenmedi" : "unscored"}
+              {lang === "tr" ? "puansız" : "unscored"}
             </span>
           )}
         </div>
@@ -479,8 +479,8 @@ export default function LandingPage() {
     } as L,
     pipelineTitle: { tr: "Tüm süreç tek bakışta", en: "Your whole pipeline at a glance" } as L,
     pipelineSub: {
-      tr: "Adayları aşamalar arasında sürükle. Hiçbir başvuru gözden kaçmaz. Görünen adaylar örnektir.",
-      en: "Drag candidates across stages. No application ever slips.",
+      tr: "Adayları aşamalar arasında ilerlet. Hiçbir başvuru gözden kaçmaz. Görünen adaylar örnektir.",
+      en: "Move candidates across stages. No application ever slips.",
     } as L,
     useCasesTitle: { tr: "İk-Mete kimler için?", en: "Who İk-Mete is for" } as L,
     useCasesSub: { tr: "Az sayıda kişiyle çok başvuru yöneten herkes için.", en: "A flow for every team that hires." } as L,

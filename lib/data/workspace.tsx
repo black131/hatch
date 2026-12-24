@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { L } from "@/lib/i18n/config";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
@@ -407,6 +407,48 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return next;
   }, []);
 
+  // Careers-page applications arrive, and get their AI score, while the app is
+  // open. Check a short id/status list and fetch in full only the rows that changed.
+  const known = useRef(candidates);
+  useEffect(() => {
+    known.current = candidates;
+  }, [candidates]);
+  useEffect(() => {
+    if (!isSupabaseConfigured || loading) return;
+    let running = false;
+    let cancelled = false;
+    const sync = async () => {
+      if (running || document.visibilityState !== "visible") return;
+      running = true;
+      try {
+        const db = createClient();
+        const { data } = await db
+          .from("candidates")
+          .select("id,ai_status")
+          .not("consent_at", "is", null)
+          .order("consent_at", { ascending: false })
+          .limit(50);
+        const changed = (data ?? [])
+          .filter((r) => (known.current.find((c) => c.id === r.id)?.aiStatus ?? null) !== r.ai_status)
+          .map((r) => r.id as string);
+        if (changed.length === 0 || cancelled) return;
+        const { data: rows } = await db.from("candidates").select("*").in("id", changed);
+        if (!cancelled) (rows as CandidateRow[] | null)?.forEach(replaceCandidate);
+      } catch {
+        // Offline or a brief outage: the next tick tries again.
+      } finally {
+        running = false;
+      }
+    };
+    const timer = setInterval(sync, 20_000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [loading, replaceCandidate]);
+
   /** Move a candidate to a stage — optimistic, reverted if the write fails. */
   const setStage = useCallback((id: string, stage: Stage) => {
     let previous: Stage | undefined;
@@ -546,10 +588,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const current = candidates.find((c) => c.id === id);
       if (isSupabaseConfigured) {
         const supabase = createClient();
+        // CV first: if this fails the candidate stays listed and can be retried, so no CV is left behind unseen.
+        if (current?.resumePath) {
+          const { error: fileError } = await supabase.storage.from("resumes").remove([current.resumePath]);
+          if (fileError) throw fileError;
+        }
         const { error } = await supabase.from("candidates").delete().eq("id", id);
         if (error) throw error;
-        // Best effort: the row is gone either way, don't fail the delete on storage.
-        if (current?.resumePath) await supabase.storage.from("resumes").remove([current.resumePath]);
       }
       setCandidates((rows) => rows.filter((c) => c.id !== id));
       setInterviews((rows) => rows.filter((i) => i.candidateId !== id));

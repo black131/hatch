@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { X, CalendarPlus, Mail, MapPin, Briefcase, Check, Trash2, Loader2, FileText, Download, Upload, Sparkles, ArrowRightLeft, Phone, Link2, ShieldCheck } from "lucide-react";
 import { Avatar } from "@/components/app/avatar";
-import { ScoreRing, SkillBar } from "@/components/app/score";
+import { ScoreRing, SkillBar, isUnscored } from "@/components/app/score";
 import { useLang } from "@/components/i18n/language-provider";
 import { cn, formatDate } from "@/lib/utils";
 import { useWorkspace } from "@/lib/data/workspace";
@@ -22,10 +22,13 @@ export function CandidateDrawer({
   candidate,
   onClose,
   onAdvance,
+  spotlight = false,
 }: {
   candidate: Candidate;
   onClose: () => void;
   onAdvance: (id: string, stage: Stage) => void;
+  /** Shown by default rather than picked by the user: hidden where the drawer is an overlay. */
+  spotlight?: boolean;
 }) {
   const { t, lang } = useLang();
   const { addNote, deleteCandidate, uploadResume, downloadResume, screenCandidate, moveToJob, openDialog, interviews, jobs, aiConfigured, live } = useWorkspace();
@@ -99,8 +102,15 @@ export function CandidateDrawer({
   }
 
   return (
-    <aside className="animate-float-up xl:sticky xl:top-2 xl:self-start">
-      <div className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-soft">
+    // Beside the list on wide screens; a full-height overlay below xl, under the z-50 dialogs.
+    <aside
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      className={cn(
+        "animate-float-up max-xl:fixed max-xl:inset-0 max-xl:mb-0 max-xl:z-40 max-xl:overflow-y-auto max-xl:overscroll-contain max-xl:bg-black/40 max-xl:p-3 xl:sticky xl:top-2 xl:self-start",
+        spotlight && "max-xl:hidden",
+      )}
+    >
+      <div className="max-xl:ml-auto max-xl:max-w-md space-y-5 rounded-2xl border border-border bg-card p-5 shadow-soft">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[15px] font-semibold tracking-tight">
             {lang === "tr" ? "Aday detayı" : "Candidate details"}
@@ -121,7 +131,7 @@ export function CandidateDrawer({
             <p className="truncate font-semibold leading-tight">{candidate.name}</p>
             <p className="truncate text-xs text-muted-foreground">{candidate.role}</p>
           </div>
-          <ScoreRing score={candidate.score} size={64} />
+          <ScoreRing score={candidate.score} size={64} pending={isUnscored(candidate)} />
         </div>
 
         {/* Meta chips */}
@@ -143,14 +153,14 @@ export function CandidateDrawer({
           {candidate.consentAt && (
             <span className="col-span-2 inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success" />
-              {tr ? "Aydınlatma metni onaylandı" : "Privacy notice accepted"} · {formatDate(candidate.consentAt, { day: "2-digit", month: "short", year: "numeric" })}
+              {tr ? "Aydınlatma metni onaylandı" : "Privacy notice accepted"} · {formatDate(candidate.consentAt, { day: "2-digit", month: "short", year: "numeric" }, lang)}
             </span>
           )}
         </div>
 
         {/* AI résumé summary */}
         <div>
-          <p className="label-mono text-muted-foreground">{candidate.skills.length ? (tr ? "AI özgeçmiş özeti" : "AI resume summary") : tr ? "Özet" : "Summary"}</p>
+          <p className="label-mono text-muted-foreground">{candidate.aiStatus === "done" ? (tr ? "AI özgeçmiş özeti" : "AI resume summary") : tr ? "Özet" : "Summary"}</p>
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-foreground/90">
             {t(candidate.summary) || <span className="text-muted-foreground">{tr ? "Özet girilmemiş." : "No summary yet."}</span>}
           </p>
@@ -158,7 +168,7 @@ export function CandidateDrawer({
 
         {/* AI score breakdown by skill */}
         <div>
-          <p className="label-mono text-muted-foreground">{lang === "tr" ? "AI skor kırılımı" : "AI score breakdown"}</p>
+          <p className="label-mono text-muted-foreground">{candidate.aiStatus === "done" ? (tr ? "AI skor kırılımı" : "AI score breakdown") : tr ? "Skor kırılımı" : "Score breakdown"}</p>
           {candidate.skills.length > 0 ? (
             <div className="mt-3 space-y-3">
               {candidate.skills.map((s) => (
@@ -167,7 +177,11 @@ export function CandidateDrawer({
             </div>
           ) : (
             <p className="mt-1.5 text-[12.5px] text-muted-foreground">
-              {tr ? "Bu aday için AI değerlendirmesi henüz yapılmadı. Gösterilen skor sizin ön değerlendirmeniz." : "No AI assessment yet for this candidate. The score shown is your own initial assessment."}
+              {candidate.aiStatus === "error"
+                ? tr ? "AI değerlendirmesi tamamlanamadı. CV varsa aşağıdan yeniden deneyebilirsiniz." : "The AI assessment didn't finish. If there is a CV, you can retry below."
+                : isUnscored(candidate)
+                  ? tr ? "Bu aday henüz puanlanmadı." : "This candidate hasn't been scored yet."
+                  : tr ? "Bu aday için AI değerlendirmesi henüz yapılmadı. Gösterilen skor sizin ön değerlendirmeniz." : "No AI assessment yet for this candidate. The score shown is your own initial assessment."}
             </p>
           )}
         </div>
@@ -304,7 +318,7 @@ export function CandidateDrawer({
                 <div key={i} className="rounded-xl border border-border bg-muted/30 p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] font-semibold">{n.who}</span>
-                    <span className="text-[10.5px] text-muted-foreground">{formatDate(n.at, { day: "2-digit", month: "short" })}</span>
+                    <span className="text-[10.5px] text-muted-foreground">{formatDate(n.at, { day: "2-digit", month: "short" }, lang)}</span>
                   </div>
                   <p className="mt-1 whitespace-pre-line text-[12.5px] leading-relaxed text-foreground/90">{t(n.text)}</p>
                 </div>
@@ -342,7 +356,7 @@ export function CandidateDrawer({
 
         {candidate.rejectedAt && (
           <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12.5px] font-medium text-destructive">
-            {tr ? "Ret e-postası gönderildi" : "Rejection sent"} · {formatDate(candidate.rejectedAt, { day: "2-digit", month: "short" })}
+            {tr ? "Ret e-postası gönderildi" : "Rejection sent"} · {formatDate(candidate.rejectedAt, { day: "2-digit", month: "short" }, lang)}
           </p>
         )}
         {rejecting && <RejectPanel candidate={candidate} onDone={() => setRejecting(false)} />}

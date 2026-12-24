@@ -24,10 +24,10 @@ export function formatPercent(n: number, digits = 1) {
   return `${n > 0 ? "+" : ""}${n.toFixed(digits)}%`;
 }
 
-export function formatDate(d: Date | string, opts?: Intl.DateTimeFormatOptions) {
+export function formatDate(d: Date | string, opts?: Intl.DateTimeFormatOptions, lang: "tr" | "en" = "tr") {
   const date = typeof d === "string" ? new Date(d) : d;
   return new Intl.DateTimeFormat(
-    "en-US",
+    lang === "tr" ? "tr-TR" : "en-US",
     opts ?? { day: "2-digit", month: "short", year: "numeric" },
   ).format(date);
 }

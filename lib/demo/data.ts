@@ -415,7 +415,7 @@ export const kpis: DKpi[] = [
 /* ── Hiring funnel (applied → hired conversion) ─────────────────────────────── */
 export const funnelMeta = {
   title: { tr: "İşe alım hunisi", en: "Hiring funnel" } as L,
-  subtitle: { tr: "Son 30 gün · başvurudan işe alıma", en: "Last 30 days · applied to hired" } as L,
+  subtitle: { tr: "Tüm zamanlar · başvurudan işe alıma", en: "All time · applied to hired" } as L,
 };
 
 export const funnel: { stage: Stage; value: number }[] = [

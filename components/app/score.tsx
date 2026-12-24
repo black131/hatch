@@ -17,8 +17,14 @@ function scoreTone(score: number) {
   return "text-destructive bg-destructive/10";
 }
 
+/** No score yet: the AI has not finished and nobody entered one by hand. */
+export const isUnscored = (c: { score: number; aiStatus?: string }) => c.score === 0 && c.aiStatus !== "done";
+
 /** Small AI match-score badge — the number is always mono/tabular. */
-export function ScoreBadge({ score, className }: { score: number; className?: string }) {
+export function ScoreBadge({ score, className, pending }: { score: number; className?: string; pending?: boolean }) {
+  if (pending) {
+    return <span className={cn("inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground", className)}>—</span>;
+  }
   return (
     <span
       className={cn(
@@ -34,7 +40,7 @@ export function ScoreBadge({ score, className }: { score: number; className?: st
 }
 
 /** A round AI match-score gauge (inline SVG, no chart lib). */
-export function ScoreRing({ score, size = 72 }: { score: number; size?: number }) {
+export function ScoreRing({ score, size = 72, pending }: { score: number; size?: number; pending?: boolean }) {
   const { lang } = useLang();
   const stroke = 6;
   const r = (size - stroke) / 2;
@@ -58,7 +64,7 @@ export function ScoreRing({ score, size = 72 }: { score: number; size?: number }
         />
       </svg>
       <span className="absolute flex flex-col items-center leading-none">
-        <span className="tnum text-lg font-bold" style={{ color }}>{score}</span>
+        <span className="tnum text-lg font-bold" style={{ color: pending ? "var(--color-muted-foreground)" : color }}>{pending ? "—" : score}</span>
         <span className="text-[8px] font-medium uppercase tracking-wider text-muted-foreground">{lang === "tr" ? "puan" : "match"}</span>
       </span>
     </span>
