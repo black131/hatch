@@ -111,7 +111,7 @@ export default function DashboardPage() {
               </h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {lang === "tr"
-                  ? "Adayların pipeline'ı, AI eleme ve işe alım hunisi."
+                  ? "Aday panosu, AI ile eleme ve işe alım hunisi."
                   : "Your candidate pipeline, AI screening and hiring funnel."}
               </p>
             </div>
@@ -169,7 +169,7 @@ export default function DashboardPage() {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h2 className="font-display text-[15px] font-semibold tracking-tight">
-                  {lang === "tr" ? "Aday pipeline'ı" : "Candidate pipeline"}
+                  {lang === "tr" ? "Aday panosu" : "Candidate pipeline"}
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {lang === "tr" ? "Adayları aşamalar arasında ilerlet" : "Move candidates across stages"}
@@ -211,27 +211,26 @@ export default function DashboardPage() {
                               c.id === selected ? "border-primary/50 ring-1 ring-primary/20" : "border-border hover:border-primary/30",
                             )}
                           >
-                            <div className="flex items-start gap-2">
+                            <div className="flex items-center justify-between gap-2">
                               <Avatar name={c.name} size={28} />
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-[12.5px] font-semibold leading-tight">{c.name}</p>
-                                <p className="truncate text-[10.5px] text-muted-foreground">{c.role}</p>
-                              </div>
                               <ScoreBadge score={c.score} pending={isUnscored(c)} />
                             </div>
+                            {/* Below the avatar: beside it, narrow columns cut names to one letter. */}
+                            <p className="mt-1.5 line-clamp-2 text-[12.5px] font-semibold leading-tight">{c.name}</p>
+                            <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-muted-foreground">{c.role}</p>
                             {/* move controls */}
                             <div className="mt-2 flex items-center justify-between">
                               <button
                                 onClick={(e) => { e.stopPropagation(); moveBack(c.id); }}
                                 disabled={i === 0}
-                                className="rounded-md px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-30"
+                                className="whitespace-nowrap rounded-md px-1 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-30"
                               >
                                 ← {lang === "tr" ? "geri" : "back"}
                               </button>
                               <button
                                 onClick={(e) => { e.stopPropagation(); moveForward(c.id); }}
                                 disabled={i === STAGES.length - 1}
-                                className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/10 disabled:opacity-30"
+                                className="whitespace-nowrap rounded-md px-1 py-0.5 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/10 disabled:opacity-30"
                               >
                                 {lang === "tr" ? "ilerle" : "advance"} →
                               </button>

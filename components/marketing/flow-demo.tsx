@@ -97,7 +97,7 @@ export function FlowDemo() {
 
       {/* Funnel bar that fills as the candidate progresses */}
       <div className="mt-5">
-        <p className="label-mono mb-2 text-muted-foreground">{lang === "tr" ? "Pipeline ilerlemesi" : "Pipeline progress"}</p>
+        <p className="label-mono mb-2 text-muted-foreground">{lang === "tr" ? "Süreç ilerlemesi" : "Pipeline progress"}</p>
         <div className="flex items-center gap-1">
           {STAGES.map((s, i) => {
             const reached = i <= stageIdx;

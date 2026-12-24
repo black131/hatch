@@ -152,7 +152,16 @@ const PIPELINE_POINTS: L[] = [
 ];
 
 /* ── Who Hatch is for — use-case cards ──────────────────────────────────────── */
-const USE_CASES: { icon: string; title: L; body: L }[] = [
+const USE_CASES: { icon: string; title: L; body: L; wide?: boolean }[] = [
+  {
+    icon: "shield-check",
+    wide: true,
+    title: { tr: "OSGB'ler ve iş sağlığı ve güvenliği firmaları", en: "Occupational health and safety firms" },
+    body: {
+      tr: "İş güvenliği uzmanı (A, B, C sınıfı), işyeri hekimi ve diğer sağlık personeli için hazır ilan şablonlarıyla başla. Belgeyi zorunlu tut; CV'sinde belgesi görünmeyen aday düşük puan alır ve nedeni yazılır.",
+      en: "Start from ready-made roles for safety specialists (class A, B, C), workplace physicians and health staff. Mark the certificate as required: a CV that doesn't show it scores low, with the reason written out.",
+    },
+  },
   {
     icon: "building-2",
     title: { tr: "Sanayi ve üretim işletmeleri", en: "Industrial and manufacturing firms" },
@@ -787,7 +796,7 @@ export default function LandingPage() {
         </div>
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {USE_CASES.map((u) => (
-            <div key={tt(u.title)} className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+            <div key={tt(u.title)} className={cn("rounded-2xl border border-border bg-card p-6 shadow-soft", u.wide && "sm:col-span-2 lg:col-span-4")}>
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary">
                 <Icon name={u.icon} className="h-5 w-5" />
               </span>

@@ -10,6 +10,7 @@ import { useLang } from "@/components/i18n/language-provider";
 import { useWorkspace, type Interview } from "@/lib/data/workspace";
 import { downloadIcs, formatWhen, googleCalendarUrl, mailtoUrl, MODE_LABEL, wasInvited } from "@/lib/interviews";
 import { meetingUrl } from "@/lib/links";
+import { JOB_TEMPLATES } from "@/lib/job-templates";
 import { isUnscored } from "@/lib/utils";
 import { SOURCE_META, type Candidate, type Job } from "@/lib/demo/data";
 
@@ -57,6 +58,14 @@ function FormError({ message }: { message: string | null }) {
 
 /* ── New role ──────────────────────────────────────────────────────────────── */
 
+function fill(form: HTMLFormElement | null, key: string) {
+  const template = JOB_TEMPLATES.find((j) => j.key === key);
+  for (const name of ["title", "dept", "description", "requirements"] as const) {
+    const field = form?.elements.namedItem(name);
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = template?.[name] ?? "";
+  }
+}
+
 function NewJobDialog({ onClose }: { onClose: () => void }) {
   const { lang } = useLang();
   const { addJob } = useWorkspace();
@@ -93,6 +102,20 @@ function NewJobDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
     >
       <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="job-template">{tr ? "Hazır İSG şablonu (isteğe bağlı)" : "Health and safety template (optional, in Turkish)"}</Label>
+          <select id="job-template" className={selectClass} defaultValue="" onChange={(e) => fill(e.currentTarget.form, e.currentTarget.value)}>
+            <option value="">{tr ? "Şablonsuz, boş ilan" : "No template"}</option>
+            {JOB_TEMPLATES.map((j) => (
+              <option key={j.key} value={j.key}>
+                {j.title}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">
+            {tr ? "Şablon alanları doldurur, istediğinizi değiştirebilirsiniz. “Zorunlu:” ile başlayan nitelik CV'de yoksa aday 50 puanın altında kalır." : "A template fills the form; change anything you like. A CV that lacks a criterion starting with “Zorunlu:” (required) scores below 50."}
+          </p>
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="job-title">{tr ? "Pozisyon adı" : "Job title"}</Label>
           <Input id="job-title" name="title" required maxLength={120} placeholder={tr ? "Örn. Kıdemli Muhasebe Uzmanı" : "e.g. Senior Accountant"} autoFocus />
