@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { useLang } from "@/components/i18n/language-provider";
 import { useWorkspace, type Interview } from "@/lib/data/workspace";
-import { downloadIcs, formatWhen, googleCalendarUrl, mailtoUrl, MODE_LABEL } from "@/lib/interviews";
+import { downloadIcs, formatWhen, googleCalendarUrl, mailtoUrl, MODE_LABEL, wasInvited } from "@/lib/interviews";
+import { isUnscored } from "@/lib/utils";
 import { SOURCE_META, type Candidate, type Job } from "@/lib/demo/data";
 
 const selectClass =
@@ -459,7 +460,8 @@ function ImportResumesDialog({ onClose }: { onClose: () => void }) {
                       <p className="text-xs text-muted-foreground">
                         {r.status === "queued" && (tr ? "Sırada" : "Queued")}
                         {r.status === "working" && (tr ? "Yükleniyor ve AI değerlendiriyor…" : "Uploading and screening…")}
-                        {r.status === "done" && r.candidate && `${r.candidate.name} → ${job?.title ?? r.candidate.role} · ${tr ? "skor" : "score"} ${r.candidate.score}`}
+                        {r.status === "done" && r.candidate && isUnscored(r.candidate) && (tr ? "Kaydedildi, puanlanmadı: AI şu an yoğun. Aday detayından “AI ile değerlendir”e basın." : "Saved without a score: the AI is busy. Use “Screen with AI” in the candidate details.")}
+                        {r.status === "done" && r.candidate && !isUnscored(r.candidate) && `${r.candidate.name} → ${job?.title ?? r.candidate.role} · ${tr ? "skor" : "score"} ${r.candidate.score}`}
                         {r.status === "error" && <span className="text-destructive">{r.message}</span>}
                       </p>
                     </div>
@@ -649,14 +651,14 @@ function InterviewDialog({ candidateId, onClose }: { candidateId: string; onClos
 /** The three ways to deliver an invite, shared by the dialog and the interviews page. */
 export function InviteActions({ interview, candidate, compact = false }: { interview: Interview; candidate: Candidate; compact?: boolean }) {
   const { lang } = useLang();
-  const { jobs, user } = useWorkspace();
+  const { jobs, user, company } = useWorkspace();
   const tr = lang === "tr";
   const ctx = {
     interview,
     candidate,
     job: jobs.find((j) => j.id === (interview.jobId ?? candidate.jobId)),
     organizer: { name: user?.name ?? "", email: user?.email ?? "" },
-    company: appConfig.name,
+    company: company?.name || appConfig.name,
     lang,
   } as const;
 
@@ -711,9 +713,10 @@ function SendAcceptEmail({ interview, candidate, compact }: { interview: Intervi
   const { lang } = useLang();
   const { emailCandidate, live } = useWorkspace();
   const tr = lang === "tr";
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [progress, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
-  if (!live) return null;
+  const state = wasInvited(candidate, interview.id) ? "sent" : progress;
+  if (!live || candidate.rejectedAt) return null;
   if (!candidate.email)
     return compact ? null : <p className="rounded-xl border border-border px-3 py-2.5 text-xs text-muted-foreground">{tr ? "Bu adayın e-postası yok, doğrudan gönderilemez." : "No email on file, can't send directly."}</p>;
 

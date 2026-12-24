@@ -51,7 +51,7 @@ export interface BuiltMail {
   subject: string;
   text: string;
   html: string;
-  ics?: { filename: string; content: string };
+  ics?: { filename: string; content: string; method?: "REQUEST" | "CANCEL" };
 }
 
 /** Acceptance: invite to the interview with calendar attachment and the Meet link. */
@@ -113,6 +113,27 @@ export function acceptMail(ctx: InviteContext & { extra?: string; contactEmail?:
       footer,
     }),
     ics: { filename: "gorusme.ics", content: icsContent(zoned) },
+  };
+}
+
+/** Cancellation of an interview the candidate was invited to; removes it from their calendar. */
+export function cancelMail(ctx: InviteContext): BuiltMail {
+  const { interview: i, candidate, company, lang } = ctx;
+  const tr = lang === "tr";
+  const when = formatWhen(i, lang, MAIL_TZ);
+  const subject = tr ? `${company} · Görüşmeniz iptal edildi` : `${company} · Your interview was cancelled`;
+  const paragraphs = [
+    `${tr ? "Merhaba" : "Hello"} ${candidate.name},`,
+    tr ? `${when} için planlanan ${candidate.role} görüşmeniz iptal edildi.` : `Your ${candidate.role} interview planned for ${when} was cancelled.`,
+    tr ? "Sorularınız için bu e-postayı yanıtlayabilirsiniz." : "If you have questions, just reply to this email.",
+  ];
+  const closing = [tr ? "Saygılarımızla," : "Best regards,", ctx.organizer.name || company, company];
+  const footer = tr ? `Bu e-posta ${company} tarafından, başvurunuz nedeniyle gönderilmiştir.` : `This email was sent by ${company} because of your application.`;
+  return {
+    subject,
+    text: [...paragraphs, "", ...closing].join("\n"),
+    html: html({ company, preheader: subject, heading: tr ? "Görüşme iptali" : "Interview cancelled", paragraphs, closing, footer }),
+    ics: { filename: "iptal.ics", content: icsContent({ ...ctx, tz: MAIL_TZ }, true), method: "CANCEL" },
   };
 }
 

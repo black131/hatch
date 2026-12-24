@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+export { isUnscored } from "@/lib/utils";
 import { useLang } from "@/components/i18n/language-provider";
 
 /** Map a 0-100 match score to a color band (low / mid / high). */
@@ -16,9 +17,6 @@ function scoreTone(score: number) {
   if (score >= 72) return "text-warning-foreground bg-warning/15";
   return "text-destructive bg-destructive/10";
 }
-
-/** No score yet: the AI has not finished and nobody entered one by hand. */
-export const isUnscored = (c: { score: number; aiStatus?: string }) => c.score === 0 && c.aiStatus !== "done";
 
 /** Small AI match-score badge — the number is always mono/tabular. */
 export function ScoreBadge({ score, className, pending }: { score: number; className?: string; pending?: boolean }) {

@@ -28,7 +28,7 @@ export const errorStatus = (e: unknown) => {
 };
 
 /** Overload / transient server errors worth retrying or falling back on. */
-const isTransient = (e: unknown) => {
+export const isTransient = (e: unknown) => {
   const status = errorStatus(e);
   // No HTTP status: the request hung until our timeout, or the connection dropped.
   if (status === undefined) return /abort|timeout|timed out|fetch failed/i.test(`${(e as Error)?.name} ${(e as Error)?.message}`);

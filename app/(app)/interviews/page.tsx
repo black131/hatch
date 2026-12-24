@@ -8,21 +8,34 @@ import { WorkspaceNotice } from "@/components/app/workspace-notice";
 import { InviteActions } from "@/components/app/workspace-dialogs";
 import { useLang } from "@/components/i18n/language-provider";
 import { useWorkspace, type Interview } from "@/lib/data/workspace";
-import { formatWhen, MODE_LABEL } from "@/lib/interviews";
+import { formatWhen, MODE_LABEL, wasInvited } from "@/lib/interviews";
+import type { Candidate } from "@/lib/demo/data";
 
 const MODE_ICON = { online: Video, onsite: Building2, phone: Phone } as const;
 
 export default function InterviewsPage() {
   const { lang } = useLang();
-  const { interviews, candidates, loading, error, deleteInterview } = useWorkspace();
+  const { interviews, candidates, loading, error, deleteInterview, emailCandidate } = useWorkspace();
   const [now] = useState(() => Date.now());
   const tr = lang === "tr";
 
   const upcoming = interviews.filter((i) => new Date(i.startsAt).getTime() >= now);
   const past = interviews.filter((i) => new Date(i.startsAt).getTime() < now).reverse();
 
-  async function remove(i: Interview, name: string) {
-    if (!window.confirm(tr ? `${name} ile mülakat iptal edilsin mi?` : `Cancel the interview with ${name}?`)) return;
+  async function remove(i: Interview, candidate: Candidate) {
+    const { name } = candidate;
+    const notify = wasInvited(candidate, i.id) && new Date(i.startsAt).getTime() > now;
+    const question = tr ? `${name} ile mülakat iptal edilsin mi?` : `Cancel the interview with ${name}?`;
+    const notice = tr ? " Adaya iptal e-postası gönderilecek." : " A cancellation email will be sent to them.";
+    if (!window.confirm(notify ? question + notice : question)) return;
+    if (notify) {
+      try {
+        await emailCandidate(candidate.id, { kind: "cancel", interviewId: i.id });
+      } catch (err) {
+        const reason = (err as { message?: string })?.message ?? "";
+        if (!window.confirm(tr ? `İptal e-postası gönderilemedi. ${reason} Mülakat adaya haber verilmeden silinsin mi?` : `The cancellation email wasn't sent. ${reason} Delete the interview without telling them?`)) return;
+      }
+    }
     try {
       await deleteInterview(i.id);
     } catch (err) {
@@ -67,7 +80,7 @@ export default function InterviewsPage() {
           <InviteActions interview={i} candidate={candidate} compact />
         </div>
         <button
-          onClick={() => remove(i, candidate.name)}
+          onClick={() => remove(i, candidate)}
           aria-label={tr ? "Mülakatı iptal et" : "Cancel interview"}
           title={tr ? "Mülakatı iptal et" : "Cancel interview"}
           className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center self-end rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive sm:self-start"

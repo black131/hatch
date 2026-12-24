@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { L } from "@/lib/i18n/config";
+import { isUnscored } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -143,6 +144,12 @@ const toInterview = (r: InterviewRow): Interview => ({
 /** Free text typed by the user is stored the same in both languages. */
 const both = (text: string): L => ({ tr: text, en: text });
 
+/** Short content fingerprint, kept in the CV's storage path to recognise the same file later. */
+async function fileHash(file: File) {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** Storage-safe file name: ASCII letters, digits, dot, dash, underscore. */
 const safeName = (name: string) =>
   name
@@ -221,6 +228,12 @@ async function apiError(res: Response, lang: "tr" | "en") {
       return tr ? "Bu CV az önce puanlandı. Birkaç dakika sonra tekrar deneyin." : "This CV was just scored. Try again in a few minutes.";
     case "ai_refused":
       return tr ? "AI bu dosyayı değerlendiremedi." : "AI couldn't assess this file.";
+    case "duplicate_candidate":
+      return tr ? `${body.detail ?? "Bu aday"} bu ilanda zaten kayıtlı. Yeni CV'yi aday detayından yükleyin.` : `${body.detail ?? "This candidate"} is already in this role. Upload the new CV from their details.`;
+    case "candidate_rejected":
+      return tr ? "Bu aday reddedilmiş. Davet göndermek için önce reddi geri alın." : "This candidate was rejected. Undo that before sending an invite.";
+    case "already_invited":
+      return tr ? "Bu görüşme için davet zaten gönderilmiş." : "An invite for this interview was already sent.";
     case "no_open_roles":
       return tr ? "Eşleştirme için açık bir ilan yok." : "There are no open roles to match against.";
     case "unsupported_file":
@@ -326,7 +339,7 @@ interface WorkspaceValue {
   downloadResume: (candidate: Candidate) => Promise<void>;
   importResume: (file: File, source: Candidate["source"]) => Promise<Candidate>;
   screenCandidate: (id: string) => Promise<Candidate>;
-  emailCandidate: (id: string, input: { kind: "accept"; interviewId: string; extra?: string } | { kind: "reject"; extra?: string }) => Promise<Candidate>;
+  emailCandidate: (id: string, input: { kind: "accept"; interviewId: string; extra?: string } | { kind: "cancel"; interviewId: string } | { kind: "reject"; extra?: string }) => Promise<Candidate>;
   moveToJob: (candidateId: string, jobId: string) => Promise<void>;
   addInterview: (input: NewInterviewInput) => Promise<Interview>;
   deleteInterview: (id: string) => Promise<void>;
@@ -659,7 +672,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const contentType = resumeContentType(file);
       if (!contentType) throw new Error(tr ? "Yalnızca PDF ve DOCX desteklenir." : "Only PDF and DOCX are supported.");
       if (file.size > MAX_RESUME_BYTES) throw new Error(tr ? "Dosya 10 MB'tan büyük olamaz." : "The file must be 10 MB or smaller.");
-      const path = `${user.id}/${folder}/${Date.now()}-${safeName(file.name)}`;
+      const path = `${user.id}/${folder}/${await fileHash(file)}-${Date.now()}-${safeName(file.name)}`;
       const { error } = await createClient().storage.from("resumes").upload(path, file, { contentType, upsert: false });
       if (error) throw error;
       return path;
@@ -694,7 +707,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     window.location.assign(data.signedUrl);
   }, []);
 
-  const importResume = useCallback(
+  const sendImport = useCallback(
     async (file: File, source: Candidate["source"]) => {
       const path = await putResume(file, "inbox");
       const res = await fetch("/api/candidates/import", {
@@ -713,6 +726,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     [putResume, replaceCandidate],
   );
 
+  const importing = useRef(new Set<string>());
+  const importResume = useCallback(
+    async (file: File, source: Candidate["source"]) => {
+      // Same file already on a candidate, or twice in this batch: stop before it costs an AI request.
+      const hash = await fileHash(file);
+      const existing = known.current.find((c) => c.resumePath?.includes(`/${hash}-`));
+      if (existing || importing.current.has(hash)) {
+        const who = existing ? ` (${existing.name})` : "";
+        throw new Error(lang() === "tr" ? `Bu CV zaten yüklenmiş${who}.` : `This CV was already imported${who}.`);
+      }
+      importing.current.add(hash);
+      try {
+        return await sendImport(file, source);
+      } finally {
+        importing.current.delete(hash);
+      }
+    },
+    [sendImport],
+  );
+
   const screenCandidate = useCallback(
     async (id: string) => {
       const res = await fetch(`/api/candidates/${id}/screen`, { method: "POST" });
@@ -724,7 +757,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const emailCandidate = useCallback(
-    async (id: string, input: { kind: "accept"; interviewId: string; extra?: string } | { kind: "reject"; extra?: string }) => {
+    async (id: string, input: { kind: "accept"; interviewId: string; extra?: string } | { kind: "cancel"; interviewId: string } | { kind: "reject"; extra?: string }) => {
       const res = await fetch(`/api/candidates/${id}/email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -856,7 +889,8 @@ export function applicantCount(candidates: Candidate[], jobId: string) {
 /** KPI row — computed from real rows when live, demo numbers otherwise. */
 export function workspaceKpis(candidates: Candidate[], jobs: Job[], live: boolean, interviews: Interview[] = []): DKpi[] {
   if (!live) return demoKpis;
-  const avg = candidates.length ? Math.round(candidates.reduce((s, c) => s + c.score, 0) / candidates.length) : 0;
+  const scored = candidates.filter((c) => !isUnscored(c));
+  const avg = scored.length ? Math.round(scored.reduce((s, c) => s + c.score, 0) / scored.length) : "—";
   const now = Date.now();
   const upcoming = interviews.filter((i) => new Date(i.startsAt).getTime() >= now).length;
   return [

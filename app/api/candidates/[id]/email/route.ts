@@ -3,23 +3,27 @@ import { z } from "zod";
 import appConfig from "@/app.config";
 import { createClient } from "@/lib/supabase/server";
 import { splitAbout } from "@/lib/contact-line";
-import { takeDaily } from "@/lib/usage";
+import { mailsSentToday, takeDaily } from "@/lib/usage";
+import { wasInvited } from "@/lib/interviews";
 import { isMailConfigured, mailSender, sendMail } from "@/lib/mail/send";
-import { acceptMail, rejectMail, type BuiltMail } from "@/lib/mail/templates";
+import { acceptMail, cancelMail, rejectMail, type BuiltMail } from "@/lib/mail/templates";
 import type { Interview } from "@/lib/data/workspace";
 import type { Candidate } from "@/lib/demo/data";
 
 /**
  * Send the candidate an accept (interview invite + calendar + Meet link) or a
- * rejection email, then record it on the candidate so the team can see it.
+ * rejection email, or tell them an interview was cancelled, then record it on the candidate so the team can see it.
  */
 
 const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("accept"), interviewId: z.string().uuid(), lang: z.enum(["tr", "en"]), extra: z.string().max(1000).optional() }),
+  z.object({ kind: z.literal("cancel"), interviewId: z.string().uuid(), lang: z.enum(["tr", "en"]) }),
   z.object({ kind: z.literal("reject"), lang: z.enum(["tr", "en"]), extra: z.string().max(1000).optional() }),
 ]);
 
 const fail = (error: string, status: number, detail?: string) => NextResponse.json({ error, detail }, { status });
+/** Emails all accounts together may send per day: signing up again doesn't buy more. */
+const MAIL_TOTAL_LIMIT = Number(process.env.MAIL_TOTAL_LIMIT) || 100;
 /** Emails one account may send per day, so a sign-up can't use this mailbox to spam. */
 const MAIL_DAILY_LIMIT = Number(process.env.MAIL_DAILY_LIMIT) || 30;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,6 +46,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!EMAIL.test(row.email ?? "")) return fail("no_email", 409);
   // One rejection per candidate: a double click or a retry must not mail them twice.
   if (body.kind === "reject" && row.rejected_at) return fail("already_rejected", 409);
+  if (body.kind === "accept" && row.rejected_at) return fail("candidate_rejected", 409);
 
   const { data: profile } = await supabase.from("company_profiles").select("name,about").maybeSingle();
   const company = profile?.name || appConfig.name;
@@ -52,7 +57,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let note: string;
   const candidate = { id: row.id, name: row.name, email: row.email, role: row.role } as Candidate;
 
-  if (body.kind === "accept") {
+  if (body.kind !== "reject") {
     const { data: iv } = await supabase.from("interviews").select("*").eq("id", body.interviewId).eq("candidate_id", id).single();
     if (!iv) return fail("interview_not_found", 404);
     const interview: Interview = {
@@ -66,21 +71,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       interviewer: iv.interviewer,
       notes: iv.notes,
     };
-    mail = acceptMail({
-      interview,
-      candidate,
-      organizer: { name: organizerName, email: mailSender() },
-      company,
-      lang: body.lang,
-      extra: body.extra,
-    });
-    note = body.lang === "tr" ? "Kabul e-postası gönderildi: görüşme daveti, takvim ve toplantı bağlantısı." : "Acceptance email sent: interview invite, calendar and meeting link.";
+    const invited = wasInvited({ notes: row.notes ?? [], email: row.email }, iv.id);
+    if (body.kind === "accept" && invited) return fail("already_invited", 409);
+    if (body.kind === "cancel" && !invited) return fail("not_invited", 409);
+    const context = { interview, candidate, organizer: { name: organizerName, email: mailSender() }, company, lang: body.lang };
+    mail = body.kind === "accept" ? acceptMail({ ...context, extra: body.extra }) : cancelMail(context);
+    if (body.kind === "cancel") note = body.lang === "tr" ? "Mülakat iptal e-postası gönderildi." : "Interview cancellation email sent.";
+    else note = body.lang === "tr" ? "Kabul e-postası gönderildi: görüşme daveti, takvim ve toplantı bağlantısı." : "Acceptance email sent: interview invite, calendar and meeting link.";
   } else {
     mail = rejectMail({ candidateName: row.name, role: row.role, company, organizer: organizerName, lang: body.lang, extra: body.extra });
     note = body.lang === "tr" ? "Ret e-postası gönderildi." : "Rejection email sent.";
   }
 
-  const allowed = await takeDaily(user.id, "mail", MAIL_DAILY_LIMIT).catch((e) => {
+  const allowed = await mailsSentToday().then((sent) => sent < MAIL_TOTAL_LIMIT && takeDaily(user.id, "mail", MAIL_DAILY_LIMIT)).catch((e) => {
     console.error("[email] could not record usage:", e instanceof Error ? e.message : e);
     return null;
   });
@@ -95,7 +98,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const stageOrder = ["applied", "screening", "interview", "offer", "hired"];
   const patch: Record<string, unknown> = {
-    notes: [...(row.notes ?? []), { who: organizerName, at: new Date().toISOString(), text: { tr: note, en: note } }],
+    notes: [...(row.notes ?? []), { who: organizerName, at: new Date().toISOString(), text: { tr: note, en: note }, ...(body.kind === "accept" ? { invite: body.interviewId, to: row.email } : {}) }],
   };
   if (body.kind === "accept" && stageOrder.indexOf(row.stage) < stageOrder.indexOf("interview")) patch.stage = "interview";
   const { data: updated, error: updateError } = await supabase.from("candidates").update(patch).eq("id", id).select().single();

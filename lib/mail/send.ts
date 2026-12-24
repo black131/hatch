@@ -17,7 +17,7 @@ export interface OutgoingMail {
   text: string;
   html: string;
   /** A calendar invite attached so Gmail/Outlook show "Add to calendar". */
-  ics?: { filename: string; content: string };
+  ics?: { filename: string; content: string; method?: "REQUEST" | "CANCEL" };
 }
 
 export async function sendMail(m: OutgoingMail) {
@@ -38,7 +38,7 @@ export async function sendMail(m: OutgoingMail) {
     html: m.html,
     ...(m.ics
       ? {
-          icalEvent: { method: "REQUEST", filename: m.ics.filename, content: m.ics.content },
+          icalEvent: { method: m.ics.method ?? "REQUEST", filename: m.ics.filename, content: m.ics.content },
         }
       : {}),
   });

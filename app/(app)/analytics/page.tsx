@@ -6,7 +6,7 @@ import { WorkspaceNotice } from "@/components/app/workspace-notice";
 import { useLang } from "@/components/i18n/language-provider";
 import { useWorkspace } from "@/lib/data/workspace";
 import { STAGES, STAGE_META, SOURCE_META, type Candidate } from "@/lib/demo/data";
-import { cn } from "@/lib/utils";
+import { cn, isUnscored } from "@/lib/utils";
 
 const DAY = 86_400_000;
 const reached = (c: Candidate, stage: (typeof STAGES)[number]) => STAGES.indexOf(c.stage) >= STAGES.indexOf(stage);
@@ -31,7 +31,7 @@ export default function AnalyticsPage() {
         return {
           source,
           total: rows.length,
-          avgScore: avg(rows.map((c) => c.score)),
+          avgScore: avg(rows.filter((c) => !isUnscored(c)).map((c) => c.score)),
           interview: rows.filter((c) => reached(c, "interview")).length,
           hired: rows.filter((c) => c.stage === "hired").length,
         };
@@ -45,7 +45,7 @@ export default function AnalyticsPage() {
         return {
           job: j,
           total: rows.length,
-          avgScore: avg(rows.map((c) => c.score)),
+          avgScore: avg(rows.filter((c) => !isUnscored(c)).map((c) => c.score)),
           interview: rows.filter((c) => c.stage === "interview").length,
           offer: rows.filter((c) => c.stage === "offer").length,
           hired: rows.filter((c) => c.stage === "hired").length,

@@ -15,6 +15,22 @@ const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 1
 // through. This holds per server instance, not across all of them.
 const queues = new Map<string, Promise<unknown>>();
 
+/** Emails sent today by every account together. */
+export async function mailsSentToday() {
+  const auth = createAdminClient().auth.admin;
+  const day = today();
+  let total = 0;
+  for (let page = 1; ; page++) {
+    const { data, error } = await auth.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    for (const u of data.users) {
+      const usage = u.app_metadata?.usage as Usage | undefined;
+      if (usage?.day === day) total += usage.mail ?? 0;
+    }
+    if (data.users.length < 1000) return total;
+  }
+}
+
 /** Use one unit of today's allowance. False when it is spent; throws if it can't be recorded. */
 export function takeDaily(userId: string, counter: Counter, limit: number): Promise<boolean> {
   const run = async () => {

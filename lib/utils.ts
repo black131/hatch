@@ -45,6 +45,9 @@ export function formatRelative(d: Date | string) {
   return formatDate(date);
 }
 
+/** No score yet: the AI has not finished and nobody entered one by hand. */
+export const isUnscored = (c: { score: number; aiStatus?: string }) => c.score === 0 && c.aiStatus !== "done";
+
 export function initials(name: string) {
   return name
     .split(" ")

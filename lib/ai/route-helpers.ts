@@ -22,19 +22,26 @@ export async function aiContext() {
 
   const { data: jobRows, error } = await supabase
     .from("jobs")
-    .select("id,title,dept,location,requirements,status")
+    .select("id,title,dept,location,requirements,status,created_at")
     .neq("status", "closed");
   if (error) return { error: jsonError("db_error", 500, error.message) } as const;
 
-  const jobs: ScreeningJob[] = (jobRows ?? []).map((j) => ({
+  const toScreening = (j: NonNullable<typeof jobRows>[number]): ScreeningJob => ({
     id: j.id,
     title: j.title,
     dept: tr(j.dept as L),
     location: tr(j.location as L),
     requirements: j.requirements ?? "",
-  }));
-  return { supabase, user, jobs } as const;
+  });
+  // Match against the account's own roles; the seeded samples only stand in while there are none.
+  const { data: seed } = await supabase.from("workspace_seeds").select("seeded_at").maybeSingle();
+  const own = (jobRows ?? []).filter((j) => j.created_at !== seed?.seeded_at);
+  const allJobs = (jobRows ?? []).map(toScreening);
+  return { supabase, user, jobs: own.length ? own.map(toScreening) : allJobs, allJobs } as const;
 }
+
+/** Role text of a CV saved while the AI was unavailable; scoring it later files it under its best match. */
+export const UNFILED_ROLE = "Belirlenmedi";
 
 export function mimeFor(name: string) {
   const lower = name.toLowerCase();

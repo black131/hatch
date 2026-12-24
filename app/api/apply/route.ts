@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { after, NextResponse, type NextRequest } from "next/server";
 import type { L } from "@/lib/i18n/config";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
@@ -78,7 +79,8 @@ export async function POST(request: NextRequest) {
     .eq("owner_id", owner)
     .in("status", ["open", "interviewing"])
     .maybeSingle();
-  if (!job || job.created_at === (await sampleStamp(owner))) return fail("job_closed", 404);
+  const samples = await sampleStamp(owner);
+  if (!job || job.created_at === samples) return fail("job_closed", 404);
 
   const { count: received } = await db
     .from("candidates")
@@ -117,7 +119,9 @@ export async function POST(request: NextRequest) {
   if (error || !candidate) return fail("server_error", 500);
 
   const file = Buffer.from(await cv.arrayBuffer());
-  const path = `${owner}/${candidate.id}/${Date.now()}-${safeName(cv.name)}`;
+  // The content hash lets the app spot the same CV being imported again.
+  const hash = createHash("sha256").update(file).digest("hex").slice(0, 16);
+  const path = `${owner}/${candidate.id}/${hash}-${Date.now()}-${safeName(cv.name)}`;
   const { error: uploadError } = await db.storage.from("resumes").upload(path, file, { contentType: mime, upsert: false });
   if (uploadError) {
     await db.from("candidates").delete().eq("id", candidate.id);
@@ -135,13 +139,13 @@ export async function POST(request: NextRequest) {
       try {
         const { data: jobs } = await db
           .from("jobs")
-          .select("id,title,dept,location,requirements")
+          .select("id,title,dept,location,requirements,created_at")
           .eq("owner_id", owner)
           .neq("status", "closed");
         const result = await screenResume(
           file,
           mime,
-          (jobs ?? []).map((j) => ({ id: j.id, title: j.title, dept: tr(j.dept as L), location: tr(j.location as L), requirements: j.requirements ?? "" })),
+          (jobs ?? []).filter((j) => j.created_at !== samples).map((j) => ({ id: j.id, title: j.title, dept: tr(j.dept as L), location: tr(j.location as L), requirements: j.requirements ?? "" })),
         );
         const own = result.matches.find((m) => m.job_id === job.id);
         // Never save another role's score as this one's.

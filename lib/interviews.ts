@@ -115,26 +115,31 @@ function fold(line: string) {
   return out.join("\r\n ");
 }
 
-export function icsContent(ctx: InviteContext) {
+/** Whether an invitation email for this interview went to the candidate's current address. */
+export const wasInvited = (candidate: Pick<Candidate, "notes" | "email">, interviewId: string) =>
+  Boolean(candidate.notes?.some((n) => n.invite === interviewId && n.to === candidate.email));
+
+export function icsContent(ctx: InviteContext, cancelled = false) {
   const { interview: i } = ctx;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//İk-Mete//Interviews//TR",
-    "METHOD:REQUEST",
+    `METHOD:${cancelled ? "CANCEL" : "REQUEST"}`,
     "BEGIN:VEVENT",
     `UID:${i.id}@ikmete`,
     `DTSTAMP:${utcStamp(new Date())}`,
     `DTSTART:${utcStamp(new Date(i.startsAt))}`,
     `DTEND:${utcStamp(end(i))}`,
     `SUMMARY:${icsEscape(title(ctx))}`,
-    `DESCRIPTION:${icsEscape(details(ctx))}`,
+    ...(cancelled ? [] : [`DESCRIPTION:${icsEscape(details(ctx))}`]),
     ...(i.location ? [`LOCATION:${icsEscape(i.location)}`] : []),
     ...(ctx.organizer.email ? [`ORGANIZER;CN=${icsEscape(ctx.organizer.name || ctx.organizer.email)}:mailto:${ctx.organizer.email}`] : []),
     ...(ctx.candidate.email
       ? [`ATTENDEE;CN=${icsEscape(ctx.candidate.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${ctx.candidate.email}`]
       : []),
-    "STATUS:CONFIRMED",
+    `SEQUENCE:${cancelled ? 1 : 0}`,
+    `STATUS:${cancelled ? "CANCELLED" : "CONFIRMED"}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ];

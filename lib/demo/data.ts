@@ -58,7 +58,7 @@ export interface Candidate {
   /** AI score breakdown by skill. */
   skills: SkillScore[];
   /** Recruiter notes (free text, kept as-is). */
-  notes?: { who: string; at: string; text: L }[];
+  notes?: { who: string; at: string; text: L; /** Interview this note records an invitation for, and the address it went to. */ invite?: string; to?: string }[];
   /** Storage path of the uploaded CV (private bucket), if any. */
   resumePath?: string | null;
   resumeName?: string | null;
